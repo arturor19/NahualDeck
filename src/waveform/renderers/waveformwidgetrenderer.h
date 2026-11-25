@@ -2,6 +2,7 @@
 
 #include "track/track_decl.h"
 #include "util/class.h"
+#include "waveform/playpositionstabilizer.h"
 #include "waveform/renderers/waveformmark.h"
 #include "waveform/renderers/waveformrendererabstract.h"
 #include "waveform/renderers/waveformsignalcolors.h"
@@ -147,6 +148,11 @@ class WaveformWidgetRenderer {
         return m_trackSamples;
     }
 
+    /// Which beat (0..3) of the beatgrid is drawn as the start of a bar
+    int getBarOffset() const {
+        return m_pBarOffsetCO ? static_cast<int>(m_pBarOffsetCO->get()) : 0;
+    }
+
     int getBeatGridAlpha() const {
         return m_alphaBeatGrid;
     }
@@ -254,6 +260,9 @@ class WaveformWidgetRenderer {
     int m_posVSample[2];
     int m_totalVSamples;
     std::unique_ptr<ControlProxy> m_pRateRatioCO;
+    std::unique_ptr<ControlProxy> m_pPlayCO;
+    std::unique_ptr<ControlProxy> m_pScratchCO;
+    std::unique_ptr<ControlProxy> m_pBarOffsetCO;
     std::unique_ptr<ControlProxy> m_pGainControlObject;
     std::unique_ptr<ControlProxy> m_pTrackSamplesControlObject;
     double m_gain;
@@ -288,5 +297,8 @@ private:
 
     bool m_passthroughEnabled;
     double m_pos[2];
+
+    // Smooths the play position and covers frames where the lookup fails.
+    mixxx::waveform::PlayPositionStabilizer m_posStabilizer;
     double m_truePosSample[2];
 };

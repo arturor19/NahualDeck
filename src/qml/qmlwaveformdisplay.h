@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <chrono>
 
+#include "waveform/framepacer.h"
 #include "qml/qmlplayerproxy.h"
 #include "qml/qmlwaveformrenderer.h"
 #include "track/track.h"
@@ -171,6 +172,12 @@ class QmlWaveformDisplay : public QQuickItem, VSyncTimeProvider, public Waveform
 
     PerformanceTimer m_timer;
     QElapsedTimer m_frameRequestTimer;
+    QElapsedTimer m_paceClock;
+    // Android: the display's real refresh rate (see requestUpdateAtFrameRate), re-read about
+    // once a second because HyperOS switches the panel between 60, 90 and 120 Hz at runtime.
+    double m_osRefreshHz{0};
+    QElapsedTimer m_osRefreshClock;
+    mixxx::waveform::FramePacer m_framePacer;
     QTimer m_frameRateTimer;
     QmlTrackProxy* m_pTrack;
     QSharedPointer<VisualPlayPosition> m_visualPlayPosition;

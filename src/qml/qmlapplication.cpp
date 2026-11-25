@@ -35,6 +35,7 @@
 #include <android/api-level.h>
 #include <android/log.h>
 #include <android/performance_hint.h>
+#include <dlfcn.h>
 
 #include <QDir>
 #include <QFile>
@@ -371,7 +372,15 @@ QmlApplication::QmlApplication(
         __android_log_print(ANDROID_LOG_WARN, "mixxx", "unable to create a ADPF session!");
     }
     else {
-        APerformanceHint_setPreferPowerEfficiency(m_perfSession, false);
+        // APerformanceHint_setPreferPowerEfficiency only exists on Android 15 (API 35).
+        // It is looked up at run time, so that the app also starts on Android 14
+        // instead of failing to load the native library.
+        using SetPreferPowerEfficiencyFn = int (*)(APerformanceHintSession*, bool);
+        const auto setPreferPowerEfficiency = reinterpret_cast<SetPreferPowerEfficiencyFn>(
+                dlsym(RTLD_DEFAULT, "APerformanceHint_setPreferPowerEfficiency"));
+        if (setPreferPowerEfficiency) {
+            setPreferPowerEfficiency(m_perfSession, false);
+        }
         __android_log_print(ANDROID_LOG_VERBOSE, "mixxx", "ADPF session ready");
     }
 #endif
@@ -379,6 +388,10 @@ QmlApplication::QmlApplication(
 
 void QmlApplication::slotWindowChanged(QQuickWindow* window) {
     if (window) {
+        if (!m_pFrameProbe) {
+            m_pFrameProbe = new mixxx::qml::FrameProbe(this);
+        }
+        m_pFrameProbe->attach(window);
         connect(window,
                 &QQuickWindow::afterFrameEnd,
                 this,

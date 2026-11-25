@@ -1,5 +1,7 @@
 #include "waveform/visualplayposition.h"
 
+#include <cmath>
+
 #include "moc_visualplayposition.cpp"
 #include "util/cmdlineargs.h"
 #include "util/math.h"

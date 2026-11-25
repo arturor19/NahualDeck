@@ -17,6 +17,11 @@
 #include <atomic>
 #include <string_view>
 
+#ifdef Q_OS_ANDROID
+#include <android/log.h>
+#include <sys/system_properties.h>
+#endif
+
 #include "util/assert.h"
 #include "util/cmdlineargs.h"
 
@@ -186,6 +191,38 @@ inline void writeToFile(
     }
 }
 
+#ifdef Q_OS_ANDROID
+/// Android apps have no usable stderr: mirror what would go to the console into logcat (tag
+/// "mixxx"), so `adb logcat -s mixxx` shows the same messages as a terminal would on desktop.
+///
+/// Debug messages are only written to the console when the log level is Debug, which is far
+/// too noisy to enable permanently. For measurements they can be requested per run, without
+/// rebuilding, with `adb shell setprop debug.mixxx.logcat debug` (read once at startup).
+bool s_androidDebugToLogcat = false;
+
+int androidPriority(QtMsgType type) {
+    switch (type) {
+    case QtDebugMsg:
+        return ANDROID_LOG_DEBUG;
+    case QtInfoMsg:
+        return ANDROID_LOG_INFO;
+    case QtWarningMsg:
+        return ANDROID_LOG_WARN;
+    case QtCriticalMsg:
+        return ANDROID_LOG_ERROR;
+    case QtFatalMsg:
+        return ANDROID_LOG_FATAL;
+    }
+    return ANDROID_LOG_INFO;
+}
+
+QByteArray androidSystemProperty(const char* name) {
+    char value[PROP_VALUE_MAX] = {0};
+    __system_property_get(name, value);
+    return QByteArray(value);
+}
+#endif
+
 /// Actually write a log message to stderr.
 inline void writeToStdErr(
         QtMsgType type,
@@ -198,6 +235,9 @@ inline void writeToStdErr(
             formattedMessageStr.replace(kThreadNamePattern, threadName)
                     .toLocal8Bit();
 
+#ifdef Q_OS_ANDROID
+    __android_log_write(androidPriority(type), "mixxx", formattedMessage.constData());
+#endif
     const auto locked = QMutexLocker(&s_mutexStdErr);
     const std::size_t written = fwrite(
             formattedMessage.constData(), sizeof(char), formattedMessage.size(), stderr);
@@ -304,6 +344,11 @@ void handleMessage(
             writeFlags |= WriteFlag::StdErr;
             writeFlags |= WriteFlag::File;
         }
+#ifdef Q_OS_ANDROID
+        if (s_androidDebugToLogcat) {
+            writeFlags |= WriteFlag::StdErr;
+        }
+#endif
         if (Logging::shouldFlush(LogLevel::Debug)) {
             writeFlags |= WriteFlag::Flush;
         }
@@ -420,6 +465,24 @@ void Logging::initialize(
     } else {
         qSetMessagePattern(kDefaultMessagePattern);
     }
+
+#ifdef Q_OS_ANDROID
+    // Per-run diagnostics switches, set with `adb shell setprop ...` before starting the app:
+    //   debug.mixxx.logcat   = debug   -> also send Debug messages to logcat
+    //   debug.mixxx.qtrules  = <rules> -> Qt logging rules, e.g.
+    //                          "qt.scenegraph.time.renderloop=true;qt.scenegraph.time.renderer=true"
+    s_androidDebugToLogcat = androidSystemProperty("debug.mixxx.logcat") == "debug";
+    const QByteArray qtRules = androidSystemProperty("debug.mixxx.qtrules");
+    if (!qtRules.isEmpty()) {
+        QLoggingCategory::setFilterRules(QString::fromLocal8Bit(qtRules).replace(';', '\n'));
+    }
+    //   debug.mixxx.qsgdebug = <flags> -> QSG_RENDERER_DEBUG, e.g. "render" prints the scene
+    //                          graph batch / draw-call counts of every frame (needs a restart).
+    const QByteArray qsgDebug = androidSystemProperty("debug.mixxx.qsgdebug");
+    if (!qsgDebug.isEmpty()) {
+        qputenv("QSG_RENDERER_DEBUG", qsgDebug);
+    }
+#endif
 
     // Install the Qt message handler.
     qInstallMessageHandler(handleMessage);

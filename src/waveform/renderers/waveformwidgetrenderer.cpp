@@ -2,6 +2,9 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 
 #include "control/controlproxy.h"
 #include "track/track.h"
@@ -109,6 +112,12 @@ bool WaveformWidgetRenderer::init() {
     if (!m_group.isEmpty()) {
         m_pRateRatioCO = std::make_unique<ControlProxy>(
                 m_group, QStringLiteral("rate_ratio"));
+        m_pPlayCO = std::make_unique<ControlProxy>(m_group, QStringLiteral("play"));
+        // Finger drag on the QML waveform (see WaveformDisplay.qml) and classic scratching.
+        m_pScratchCO = std::make_unique<ControlProxy>(
+                m_group, QStringLiteral("scratch_position_enable"));
+        m_pBarOffsetCO = std::make_unique<ControlProxy>(
+                m_group, QStringLiteral("beats_bar_offset"));
         m_pGainControlObject = std::make_unique<ControlProxy>(
                 m_group, QStringLiteral("total_gain"));
         m_pTrackSamplesControlObject = std::make_unique<ControlProxy>(
@@ -117,6 +126,9 @@ bool WaveformWidgetRenderer::init() {
         m_visualPlayPosition = VisualPlayPosition::getVisualPlayPosition(m_group);
     } else {
         m_pRateRatioCO.reset();
+        m_pPlayCO.reset();
+        m_pScratchCO.reset();
+        m_pBarOffsetCO.reset();
         m_pGainControlObject.reset();
         m_pTrackSamplesControlObject.reset();
     }
@@ -178,10 +190,24 @@ void WaveformWidgetRenderer::onPreRender(VSyncTimeProvider* vsyncThread) {
     }
 
     double truePos[2]{0};
-    m_visualPlayPosition->getPlaySlipAtNextVSync(vsyncThread,
+    const bool havePos = m_visualPlayPosition->getPlaySlipAtNextVSync(vsyncThread,
             truePos + ::WaveformRendererAbstract::Play,
             truePos + ::WaveformRendererAbstract::Slip);
-    // truePlayPos = -1 happens, when a new track is in buffer but m_visualPlayPosition was not updated
+    const bool allowPositionSmoothing = m_pPlayCO && m_pPlayCO->toBool() &&
+            !(m_pScratchCO && m_pScratchCO->toBool());
+    // See PlayPositionStabilizer: covers frames where the lookup finds no audio buffer (the
+    // waveform used to flash to the start of the track) and smooths the jittery position.
+    {
+        const double nowSecs = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch())
+                                       .count();
+        m_posStabilizer.stabilize(havePos,
+                truePos + ::WaveformRendererAbstract::Play,
+                truePos + ::WaveformRendererAbstract::Slip,
+                m_trackSamples,
+                nowSecs,
+                allowPositionSmoothing);
+    }
 
     if (m_audioSamplePerPixel > 0) {
         // Track length in pixels.

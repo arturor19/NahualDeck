@@ -21,13 +21,23 @@ Q_DECLARE_FLAGS(LogFlags, LogFlag);
 Q_DECLARE_OPERATORS_FOR_FLAGS(LogFlags);
 
 /// Default log level for (console) logs.
+#ifdef Q_OS_ANDROID
+// Android test builds: verbose logs (visible with `adb logcat`) to diagnose
+// audio/MIDI problems on the phone.
+constexpr LogLevel kLogLevelDefault = LogLevel::Debug;
+#else
 constexpr LogLevel kLogLevelDefault = LogLevel::Warning;
+#endif
 constexpr qint64 kLogMaxFileSizeDefault = 100'000'000; // 100 MB
 
 /// Default log level for flushing the buffered log stream.
 /// This is required to ensure that all buffered messages have
 /// been written before Mixxx crashes.
+#ifdef Q_OS_ANDROID
+constexpr LogLevel kLogFlushLevelDefault = LogLevel::Warning;
+#else
 constexpr LogLevel kLogFlushLevelDefault = LogLevel::Critical;
+#endif
 
 /// Utility class for accessing the logging settings that are
 /// configured at startup.

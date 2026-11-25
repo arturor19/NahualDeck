@@ -512,18 +512,17 @@ void allshader::WaveformRenderMark::update() {
 
     const float playMarkerPos = static_cast<float>(m_waveformRenderer->getPlayMarkerPosition() *
             m_waveformRenderer->getLength());
-    if (m_lastPlayMarkerPos != playMarkerPos) {
-        const float drawOffset = roundToPixel(playMarkerPos + kPlayPosOffset);
-        TexturedVertexUpdater vertexUpdater{
-                m_pPlayPosNode->geometry()
-                        .vertexDataAs<Geometry::TexturedPoint2D>()};
-        vertexUpdater.addRectangle({drawOffset, 0.f},
-                {drawOffset + kPlayPosWidth, static_cast<float>(m_waveformRenderer->getBreadth())},
-                {0.f, 0.f},
-                {1.f, 1.f});
-        m_pPlayPosNode->markDirtyGeometry();
-        m_lastPlayMarkerPos = playMarkerPos;
-    }
+    // Always rewrite the geometry: it is a handful of vertices, and skipping it when the
+    // position did not change left the marker undrawn after the node was recreated.
+    const float drawOffset = roundToPixel(playMarkerPos + kPlayPosOffset);
+    TexturedVertexUpdater vertexUpdater{
+            m_pPlayPosNode->geometry()
+                    .vertexDataAs<Geometry::TexturedPoint2D>()};
+    vertexUpdater.addRectangle({drawOffset, 0.f},
+            {drawOffset + kPlayPosWidth, static_cast<float>(m_waveformRenderer->getBreadth())},
+            {0.f, 0.f},
+            {1.f, 1.f});
+    m_pPlayPosNode->markDirtyGeometry();
 
     if (hasWaveform && (m_untilMarkShowBeats || m_untilMarkShowTime)) {
         updateUntilMark(playPosition, nextMarkPosition);

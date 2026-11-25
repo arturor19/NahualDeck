@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "coreservices.h"
+#include "qml/frameprobe.h"
 #include "qmlautoreload.h"
 #include "util/parented_ptr.h"
 
@@ -73,6 +74,8 @@ class QmlApplication : public QObject {
     // This helps the system automatically adjust performance and prevent frame
     // drops
     PerformanceTimer m_frameTimer;
+    // Frame timing diagnostics (off unless `debug.mixxx.frameprobe` is set on Android).
+    mixxx::qml::FrameProbe* m_pFrameProbe{nullptr};
     APerformanceHintSession* m_perfSession;
 #endif
 };

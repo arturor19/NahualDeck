@@ -1,6 +1,7 @@
 #include "qml/qmlwaveformdisplay.h"
 
 #include <QQuickWindow>
+#include <QScreen>
 #include <QSGFlatColorMaterial>
 #include <QSGSimpleRectNode>
 #include <QSGVertexColorMaterial>
@@ -13,9 +14,15 @@
 #include <algorithm>
 #include <cmath>
 
+#ifdef Q_OS_ANDROID
+#include <QJniEnvironment>
+#include <QJniObject>
+#endif
+
 #include "library/library.h"
 #include "mixer/basetrackplayer.h"
 #include "moc_qmlwaveformdisplay.cpp"
+#include "qml/frameprobe.h"
 #include "qml/qmlconfigproxy.h"
 #include "qml/qmlplayerproxy.h"
 #include "qmllibraryproxy.h"
@@ -25,6 +32,27 @@
 #include "waveform/visualplayposition.h"
 
 using namespace allshader;
+
+#ifdef Q_OS_ANDROID
+namespace {
+/// Refresh rate according to Android (Display.getRefreshRate), 0 when unavailable.
+/// QScreen::refreshRate() is wrong here: it said 60 Hz on a panel running at 120 Hz, so the
+/// frame limiter believed the display itself was the limit and never held anything back.
+double androidDisplayRefreshHz() {
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    if (!context.isValid()) {
+        return 0.0;
+    }
+    QJniObject display = context.callObjectMethod("getDisplay", "()Landroid/view/Display;");
+    double hz = 0.0;
+    if (display.isValid()) {
+        hz = static_cast<double>(display.callMethod<jfloat>("getRefreshRate"));
+    }
+    QJniEnvironment().checkAndClearExceptions();
+    return hz;
+}
+} // namespace
+#endif
 
 namespace {
 constexpr int kDefaultFrameRate = 60;
@@ -289,6 +317,7 @@ void QmlWaveformDisplay::slotWindowChanged(QQuickWindow* window) {
     m_timer.restart();
     m_frameRateTimer.stop();
     m_frameRequestTimer.restart();
+    m_framePacer.reset();
 }
 
 void QmlWaveformDisplay::setOptions(mixxx::qml::WaveformRendererSignalBaseOptions options) {
@@ -325,24 +354,40 @@ void QmlWaveformDisplay::requestUpdateAtFrameRate() {
     if (!window()) {
         return;
     }
-
-    if (!m_frameRequestTimer.isValid()) {
-        m_frameRequestTimer.start();
+    // See mixxx::waveform::FramePacer: pace in whole display refreshes, not in milliseconds.
+    if (const QScreen* pScreen = window()->screen()) {
+        double refreshHz = pScreen->refreshRate();
+#ifdef Q_OS_ANDROID
+        if (!m_osRefreshClock.isValid() || m_osRefreshClock.elapsed() >= 1000) {
+            m_osRefreshHz = std::round(androidDisplayRefreshHz());
+            m_osRefreshClock.restart();
+        }
+        if (m_osRefreshHz > 1.0) {
+            refreshHz = m_osRefreshHz;
+        }
+#endif
+        m_framePacer.setRefreshRate(refreshHz);
     }
+    m_framePacer.setTargetFrameRate(m_frameRate);
 
-    const qint64 elapsedMicros = m_frameRequestTimer.nsecsElapsed() / 1000;
-    const qint64 intervalMicros = m_syncInterval.count();
-    if (elapsedMicros >= intervalMicros) {
+    if (m_framePacer.drawsOnEveryRefresh()) {
         m_frameRateTimer.stop();
-        m_frameRequestTimer.restart();
         update();
         return;
     }
-
-    const qint64 remainingMicros = intervalMicros - elapsedMicros;
-    const int remainingMillis = static_cast<int>(
-            std::max<qint64>(1, (remainingMicros + 999) / 1000));
-    m_frameRateTimer.start(remainingMillis);
+    if (m_frameRateTimer.isActive()) {
+        return;
+    }
+    if (!m_paceClock.isValid()) {
+        m_paceClock.start();
+    }
+    const auto decision = m_framePacer.request(m_paceClock.nsecsElapsed() / 1000);
+    if (decision.action == mixxx::waveform::FramePacer::Action::UpdateNow) {
+        update();
+        return;
+    }
+    m_frameRateTimer.start(static_cast<int>(
+            std::max<qint64>(1, (decision.delayMicros + 500) / 1000)));
 }
 
 void QmlWaveformDisplay::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
@@ -352,6 +397,7 @@ void QmlWaveformDisplay::geometryChange(const QRectF& newGeometry, const QRectF&
 }
 
 QSGNode* QmlWaveformDisplay::updatePaintNode(QSGNode* node, UpdatePaintNodeData*) {
+    FrameProbe::noteWaveformPaint();
     if (m_dirtyFlag.testFlag(DirtyFlag::Window)) {
         delete node;
         node = nullptr;
@@ -360,8 +406,13 @@ QSGNode* QmlWaveformDisplay::updatePaintNode(QSGNode* node, UpdatePaintNodeData*
 
     DEBUG_ASSERT(!node || node->childCount() == 1);
 
-    auto* pClipNode = dynamic_cast<QSGClipNode*>(node);
-    auto* pBgNode = pClipNode ? dynamic_cast<QSGSimpleRectNode*>(pClipNode->lastChild()) : nullptr;
+    // The only node we ever hand to Qt from here is a QSGClipNode whose last child is a
+    // QSGSimpleRectNode (see below), so static_cast is safe. Do NOT use dynamic_cast:
+    // on Android it returned nullptr for these Qt types (typeinfo is not shared between
+    // libmixxx and libQt6Quick), which made every frame discard and rebuild the whole
+    // waveform renderer stack (~40 % of the render thread).
+    auto* pClipNode = static_cast<QSGClipNode*>(node);
+    auto* pBgNode = pClipNode ? static_cast<QSGSimpleRectNode*>(pClipNode->lastChild()) : nullptr;
 
     if (!pBgNode) {
         if (pClipNode) {

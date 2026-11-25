@@ -9,16 +9,17 @@ using namespace rendergraph;
 bool BaseMaterialShader::updateUniformData(RenderState& state,
         QSGMaterial* newMaterial,
         QSGMaterial* oldMaterial) {
-    bool result = static_cast<Material*>(newMaterial)->updateUniformsByteArray(state.uniformData());
+    // updateUniformsByteArray() now always uploads the material's uniform cache, whose first
+    // 64 bytes (the matrix slot) are never filled. So the matrix must be written every time
+    // too, not only when Qt flags it dirty, or the node is drawn with a zero matrix and
+    // disappears (seen as the play position marker vanishing from the waveform).
+    static_cast<Material*>(newMaterial)->updateUniformsByteArray(state.uniformData());
     QByteArray* buf = state.uniformData();
 
-    if (state.isMatrixDirty()) {
-        const QMatrix4x4 m = state.combinedMatrix();
-        memcpy(buf->data(), m.constData(), 64);
-        result = true;
-    }
+    const QMatrix4x4 m = state.combinedMatrix();
+    memcpy(buf->data(), m.constData(), 64);
 
-    return result;
+    return true;
 }
 
 /// Override for QSGMaterialShader; this function is called by the Qt scene graph to prepare use of
