@@ -129,6 +129,9 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Library"
+                    // On Android songs are chosen in the Load picker (TrackPicker.qml), which has
+                    // the sources, the search and an on-screen keyboard: this view is not needed.
+                    visible: Qt.platform.os !== "android"
 
                     onCheckedChanged: () => {
                         showMaximizedLibrary.value = this.checked;
@@ -168,6 +171,36 @@ Item {
                 }
                 Item {
                     Layout.fillWidth: true
+                }
+                Skin.VolumeButton {
+                    id: masterVolumeButton
+
+                    accent: Theme.blue
+                    ctrlKey: "gain"
+                    panelTitle: qsTr("Master")
+                    text: "Master"
+                }
+                Skin.VolumeButton {
+                    id: headVolumeButton
+
+                    accent: Theme.green
+                    ctrlKey: "headGain"
+                    panelTitle: qsTr("Auriculares")
+                    text: "Head"
+                }
+                Skin.Button {
+                    id: fxPickerButton
+
+                    text: "FX"
+
+                    onClicked: fxPicker.openPicker()
+                }
+                Skin.Button {
+                    id: audioButton
+
+                    text: "Audio"
+
+                    onClicked: audioSheet.open()
                 }
                 Skin.Button {
                     id: editDeckButton
@@ -369,6 +402,39 @@ Item {
                         right: parent.right
                         top: parent.top
                     }
+                }
+
+                // Pitch-bend arrows over the edges of each waveform (after the fade-outs
+                // above, so they are not dimmed). See BendArrows.qml.
+                Skin.BendArrows {
+                    anchors.bottom: deck1waveform.bottom
+                    anchors.left: deck1waveform.left
+                    anchors.right: deck1waveform.right
+                    anchors.top: deck1waveform.top
+                    group: "[Channel1]"
+                }
+                Skin.BendArrows {
+                    anchors.bottom: deck2waveform.bottom
+                    anchors.left: deck2waveform.left
+                    anchors.right: deck2waveform.right
+                    anchors.top: deck2waveform.top
+                    group: "[Channel2]"
+                }
+                Skin.BendArrows {
+                    anchors.bottom: deck3waveform.bottom
+                    anchors.left: deck3waveform.left
+                    anchors.right: deck3waveform.right
+                    anchors.top: deck3waveform.top
+                    group: "[Channel3]"
+                    shown: root.show4decks
+                }
+                Skin.BendArrows {
+                    anchors.bottom: deck4waveform.bottom
+                    anchors.left: deck4waveform.left
+                    anchors.right: deck4waveform.right
+                    anchors.top: deck4waveform.top
+                    group: "[Channel4]"
+                    shown: root.show4decks
                 }
             }
             Item {
@@ -645,7 +711,7 @@ Item {
                 Loader {
                     id: library
 
-                    active: root.maximizeLibrary || root.height - mixer.height >= 400
+                    active: Qt.platform.os !== "android" && (root.maximizeLibrary || root.height - mixer.height >= 400)
                     width: parent.width
 
                     sourceComponent: Component {
@@ -687,6 +753,15 @@ Item {
                 }
             }
         }
+    }
+    Skin.TrackPicker {
+        id: trackPicker
+    }
+    Skin.FxPicker {
+        id: fxPicker
+    }
+    Skin.AudioSheet {
+        id: audioSheet
     }
     Skin.Settings {
         id: settingsPopup

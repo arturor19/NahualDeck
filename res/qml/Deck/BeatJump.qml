@@ -1,367 +1,135 @@
-import ".." as Skin
 import Mixxx 1.0 as Mixxx
-import Qt5Compat.GraphicalEffects
-import QtQuick 2.12
-import QtQuick.Shapes
-import QtQuick.Controls 2.12
+import QtQuick
+import QtQuick.Layouts
 import "../Theme"
 
+/// Beat Jump panel: the 8 jumps laid out like the 8 pads of the controller's BEAT JUMP mode
+/// (-1 +1 -2 +2 / -4 +4 -8 +8). The jump that was just made flashes.
 Rectangle {
     id: root
 
-    property color buttonColor: trackLoadedControl.value > 0 ? Theme.buttonActiveColor : Theme.buttonDisableColor
     required property string group
+    readonly property int deckNumber: {
+        const m = /Channel(\d)/.exec(group);
+        return m ? parseInt(m[1]) : 1;
+    }
+    readonly property color accent: ["#3d8bff", "#ff8a3d", "#3fd68f", "#c07bff"][deckNumber - 1]
+    // pad order of the controller: jump size and direction
+    readonly property var jumps: [
+        {"size": 1, "forward": false},
+        {"size": 1, "forward": true},
+        {"size": 2, "forward": false},
+        {"size": 2, "forward": true},
+        {"size": 4, "forward": false},
+        {"size": 4, "forward": true},
+        {"size": 8, "forward": false},
+        {"size": 8, "forward": true}
+    ]
 
     color: Theme.deckBeatjumpBackgroundColor
 
-    Label {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        color: Theme.deckBeatjumpLabelColor
-        text: "Beatjump"
-    }
     Mixxx.ControlProxy {
         id: trackLoadedControl
 
         group: root.group
         key: "track_loaded"
     }
-    BeatSizeSpinBoxBehavior {
-        id: beatjumpSize
+    // pad pressed on the controller (1..8): created by FxPicker.qml
+    Mixxx.ControlProxy {
+        id: flashProxy
 
-        decrementKey: "beatjump_size_halve"
-        group: root.group
-        incrementKey: "beatjump_size_double"
-        key: "beatjump_size"
+        group: "[Skin]"
+        key: "beatjump_flash_" + root.deckNumber
+
+        onValueChanged: value => {
+            if (value >= 1 && value <= 8)
+                chips.itemAt(value - 1).flash();
+        }
     }
-    Skin.ControlButton {
-        id: jumpBackButton
+    GridLayout {
+        anchors.fill: parent
+        anchors.margins: 6
+        columnSpacing: 4
+        columns: 4
+        rowSpacing: 4
 
-        group: root.group
-        implicitHeight: 26
-        implicitWidth: 50
-        key: "beatjump_backward"
+        Repeater {
+            id: chips
 
-        contentItem: Item {
-            anchors.fill: parent
+            model: root.jumps.length
 
-            Shape {
-                anchors.centerIn: parent
-                antialiasing: true
-                height: 14
-                layer.enabled: true
-                layer.samples: 4
-                width: 21
+            Rectangle {
+                id: chip
 
-                ShapePath {
-                    fillColor: root.buttonColor
-                    startX: 0
-                    startY: 1
-                    strokeColor: 'transparent'
+                required property int index
+                readonly property var jump: root.jumps[index]
 
-                    PathLine {
-                        x: 1
-                        y: 1
+                function flash() {
+                    flashAnimation.restart();
+                }
+
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                Layout.preferredWidth: 1
+                border.color: jump.forward ? root.accent : "#6b6b78"
+                border.width: 1
+                color: "#26262c"
+                opacity: trackLoadedControl.value > 0 ? (tapArea.pressed ? 0.7 : 1) : 0.45
+                radius: 8
+
+                Mixxx.ControlProxy {
+                    id: jumpProxy
+
+                    group: root.group
+                    key: `beatjump_${chip.jump.size}_${chip.jump.forward ? "forward" : "backward"}`
+                }
+                // bright overlay that fades out
+                Rectangle {
+                    id: flashLayer
+
+                    anchors.fill: parent
+                    color: root.accent
+                    opacity: 0
+                    radius: parent.radius
+                }
+                SequentialAnimation {
+                    id: flashAnimation
+
+                    PropertyAction {
+                        property: "opacity"
+                        target: flashLayer
+                        value: 1
                     }
-                    PathLine {
-                        x: 1
-                        y: 7
+                    NumberAnimation {
+                        duration: 380
+                        easing.type: Easing.OutQuad
+                        property: "opacity"
+                        target: flashLayer
+                        to: 0
                     }
-                    PathLine {
-                        x: 10
-                        y: 1
-                    }
-                    PathLine {
-                        x: 10
-                        y: 7
-                    }
-                    PathLine {
-                        x: 20
-                        y: 1
-                    }
-                    PathLine {
-                        x: 21
-                        y: 1
-                    }
-                    PathLine {
-                        x: 21
-                        y: 13
-                    }
-                    PathLine {
-                        x: 20
-                        y: 13
-                    }
-                    PathLine {
-                        x: 10
-                        y: 7
-                    }
-                    PathLine {
-                        x: 10
-                        y: 13
-                    }
-                    PathLine {
-                        x: 1
-                        y: 7
-                    }
-                    PathLine {
-                        x: 1
-                        y: 13
-                    }
-                    PathLine {
-                        x: 0
-                        y: 13
-                    }
-                    PathLine {
-                        x: 0
-                        y: 1
+                }
+                Text {
+                    anchors.centerIn: parent
+                    color: flashLayer.opacity > 0.5 ? "#101014" : "white"
+                    font.bold: true
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 16
+                    text: (chip.jump.forward ? "+" : "−") + chip.jump.size
+                }
+                MouseArea {
+                    id: tapArea
+
+                    anchors.fill: parent
+                    enabled: trackLoadedControl.value > 0
+                    preventStealing: true
+
+                    onPressed: {
+                        jumpProxy.trigger();
+                        chip.flash();
                     }
                 }
             }
-        }
-
-        anchors {
-            left: parent.left
-            leftMargin: 6
-            top: parent.top
-            topMargin: 22
-        }
-    }
-    Skin.ControlButton {
-        id: jumpForwardButton
-
-        group: root.group
-        implicitHeight: 26
-        implicitWidth: 50
-        key: "beatjump_forward"
-
-        contentItem: Item {
-            anchors.fill: parent
-
-            Shape {
-                anchors.centerIn: parent
-                antialiasing: true
-                height: 14
-                layer.enabled: true
-                layer.samples: 4
-                width: 21
-
-                ShapePath {
-                    fillColor: root.buttonColor
-                    startX: 0
-                    startY: 1
-                    strokeColor: 'transparent'
-
-                    PathLine {
-                        x: 10
-                        y: 7
-                    }
-                    PathLine {
-                        x: 10
-                        y: 1
-                    }
-                    PathLine {
-                        x: 20
-                        y: 7
-                    }
-                    PathLine {
-                        x: 20
-                        y: 1
-                    }
-                    PathLine {
-                        x: 21
-                        y: 1
-                    }
-                    PathLine {
-                        x: 21
-                        y: 13
-                    }
-                    PathLine {
-                        x: 20
-                        y: 13
-                    }
-                    PathLine {
-                        x: 20
-                        y: 7
-                    }
-                    PathLine {
-                        x: 10
-                        y: 13
-                    }
-                    PathLine {
-                        x: 10
-                        y: 7
-                    }
-                    PathLine {
-                        x: 0
-                        y: 13
-                    }
-                    PathLine {
-                        x: 0
-                        y: 1
-                    }
-                }
-            }
-        }
-
-        anchors {
-            right: parent.right
-            rightMargin: 6
-            top: parent.top
-            topMargin: 22
-        }
-    }
-    Skin.Button {
-        id: jumpSizeHalfButton
-
-        implicitHeight: 28
-        implicitWidth: 22
-
-        onPressed: {
-            beatjumpSize.step(-1);
-        }
-
-        contentItem: Item {
-            anchors.fill: parent
-
-            Shape {
-                anchors.centerIn: parent
-                antialiasing: true
-                height: 10
-                layer.enabled: true
-                layer.samples: 4
-                width: 12
-
-                ShapePath {
-                    fillColor: root.buttonColor
-                    startX: 0
-                    startY: 5
-                    strokeColor: 'transparent'
-
-                    PathLine {
-                        x: 12
-                        y: 0
-                    }
-                    PathLine {
-                        x: 12
-                        y: 10
-                    }
-                    PathLine {
-                        x: 0
-                        y: 5
-                    }
-                }
-            }
-        }
-
-        anchors {
-            bottom: parent.bottom
-            bottomMargin: 7
-            left: parent.left
-            leftMargin: 6
-        }
-    }
-    Item {
-        implicitHeight: 28
-
-        anchors {
-            bottom: parent.bottom
-            bottomMargin: 7
-            left: jumpSizeHalfButton.right
-            leftMargin: 5
-            right: jumpSizeDoubleButton.left
-            rightMargin: 5
-        }
-        Rectangle {
-            id: backgroundImage
-
-            anchors.fill: parent
-            color: '#2B2B2B'
-        }
-        DropShadow {
-            anchors.fill: backgroundImage
-            color: "#80000000"
-            horizontalOffset: 0
-            radius: 1.0
-            source: backgroundImage
-            verticalOffset: 0
-        }
-        InnerShadow {
-            anchors.fill: backgroundImage
-            color: "#353535"
-            horizontalOffset: -0
-            radius: 1
-            samples: 16
-            source: backgroundImage
-            verticalOffset: 0
-        }
-        TextInput {
-            function update() {
-                this.text = Qt.binding(function () {
-                    return beatjumpSize.valueText;
-                });
-            }
-
-            anchors.centerIn: backgroundImage
-            color: root.buttonColor
-            text: beatjumpSize.valueText
-
-            onAccepted: {
-                beatjumpSize.commitText(this.text);
-                this.focus = false;
-                update();
-            }
-        }
-    }
-    Skin.Button {
-        id: jumpSizeDoubleButton
-
-        implicitHeight: 28
-        implicitWidth: 22
-
-        onPressed: {
-            beatjumpSize.step(1);
-        }
-
-        contentItem: Item {
-            anchors.fill: parent
-
-            Shape {
-                anchors.centerIn: parent
-                antialiasing: true
-                height: 10
-                layer.enabled: true
-                layer.samples: 4
-                width: 12
-
-                ShapePath {
-                    capStyle: ShapePath.RoundCap
-                    fillColor: root.buttonColor
-                    fillRule: ShapePath.WindingFill
-                    startX: 0
-                    startY: 0
-                    strokeColor: 'transparent'
-
-                    PathLine {
-                        x: 12
-                        y: 5
-                    }
-                    PathLine {
-                        x: 0
-                        y: 10
-                    }
-                    PathLine {
-                        x: 0
-                        y: 0
-                    }
-                }
-            }
-        }
-
-        anchors {
-            bottom: parent.bottom
-            bottomMargin: 7
-            right: parent.right
-            rightMargin: 6
         }
     }
 }

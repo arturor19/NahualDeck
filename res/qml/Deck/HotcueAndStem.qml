@@ -133,47 +133,35 @@ Item {
                         Rectangle {
                             id: backgroundImage
 
+                            // Flat pad: the DropShadow/InnerShadow stack that used to be here
+                            // added 3 blur shader nodes per pad (16 pads on screen), which
+                            // dominated the Qt render thread on phones.
                             anchors.fill: parent
+                            border.color: "#353535"
+                            border.width: 1
                             color: hotcue.isSet ? hotcue.color : '#2B2B2B'
+                            radius: 2
 
                             MouseArea {
                                 id: activator
 
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 anchors.fill: parent
+
+                                // Touch has no right click: press and hold (or right click) clears the cue.
+                                function clearCue() {
+                                    if (!hotcue.isSet)
+                                        return;
+                                    hotcue.clear = 1;
+                                    hotcue.clear = 0;
+                                }
+
+                                onPressAndHold: clearCue()
+                                onPressed: function(mouse) {
+                                    if (mouse.button === Qt.RightButton)
+                                        clearCue();
+                                }
                             }
-                        }
-                        DropShadow {
-                            id: effect1
-
-                            anchors.fill: backgroundImage
-                            color: "#80000000"
-                            horizontalOffset: 0
-                            radius: 1.0
-                            source: backgroundImage
-                            verticalOffset: 0
-                        }
-                        InnerShadow {
-                            id: effect2
-
-                            anchors.fill: parent
-                            color: "#353535"
-                            horizontalOffset: 1
-                            radius: 12
-                            samples: 24
-                            source: effect1
-                            spread: 0.2
-                            verticalOffset: 1
-                        }
-                        InnerShadow {
-                            anchors.fill: parent
-                            color: "#353535"
-                            horizontalOffset: -1
-                            radius: 12
-                            samples: 24
-                            source: effect2
-                            spread: 0.2
-                            verticalOffset: -1
                         }
                         ColumnLayout {
                             anchors.centerIn: backgroundImage

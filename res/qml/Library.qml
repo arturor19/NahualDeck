@@ -29,6 +29,10 @@ Item {
     LibraryComponent.SourceTree {
         id: librarySources
     }
+    // Shared with the controller: which part of the library the browse knob drives
+    Skin.FocusedWidgetControl {
+        id: focusedWidget
+    }
     TextField {
         id: searchField
 
@@ -127,6 +131,11 @@ Item {
                 SplitView.minimumHeight: 200
                 SplitView.preferredHeight: 500
                 model: root.sidebar
+
+                onLeafActivated: {
+                    focusedWidget.value = Skin.FocusedWidgetControl.WidgetKind.LibraryView;
+                    trackList.enterFromSidebar();
+                }
             }
             Skin.PreviewDeck {
                 SplitView.maximumHeight: 200
@@ -135,7 +144,11 @@ Item {
             }
         }
         LibraryComponent.TrackList {
+            id: trackList
+
             SplitView.fillHeight: true
+
+            onBackRequested: focusedWidget.value = Skin.FocusedWidgetControl.WidgetKind.Sidebar
 
             // FIXME: this is necessary to prevent the header label to render outside of the table when horizontally scrolling: https://github.com/mixxxdj/mixxx/pull/14514#issuecomment-3311914346
             clip: true

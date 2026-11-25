@@ -305,6 +305,24 @@ void QmlLibraryProxy::analyze(const QmlTrackProxy* track) const {
     emit s_pLibrary->analyzeTracks({track->internal()->getId()});
 }
 
+void QmlLibraryProxy::reanalyze(const QmlTrackProxy* track) const {
+    VERIFY_OR_DEBUG_ASSERT(track && track->internal()) {
+        return;
+    }
+    const TrackPointer pTrack = track->internal();
+    if (!pTrack->getId().isValid() || pTrack->isBpmLocked()) {
+        return;
+    }
+    // Same as BpmControl::slotReanalyzePrepare for a track that is not loaded
+    const UserSettingsPointer pConfig = QmlConfigProxy::get();
+    if (pConfig) {
+        pConfig->remove(ConfigKey(QStringLiteral("[BarOffset]"), pTrack->getId().toString()));
+        pConfig->save();
+    }
+    pTrack->trySetBeats(nullptr);
+    emit s_pLibrary->analyzeTracks({pTrack->getId()});
+}
+
 void QmlLibraryProxy::createCrate() {
     VERIFY_OR_DEBUG_ASSERT(s_pLibrary) {
         return;

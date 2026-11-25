@@ -62,12 +62,10 @@ Row {
                     text: "AUX " + root.unitNumber
                     width: 52
                 }
-                Skin.ControlButton {
-                    activeColor: Theme.pflActiveButtonColor
+                Skin.HeadphoneButton {
                     group: root.group
-                    key: "pfl"
-                    text: "PFL"
-                    toggleable: true
+                    height: 26
+                    width: 36
                 }
             }
             Skin.EmbeddedBackground {

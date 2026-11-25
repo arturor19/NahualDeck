@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QVariantList>
+#include <QVariantMap>
+
 #include <QAbstractItemModel>
 #include <QObject>
 #include <QQmlEngine>
@@ -40,6 +43,14 @@ class QmlLibrarySourceTree : public QQuickItem {
         return m_model.get();
     };
     Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* allTracks() const;
+    /// Playlists as [{id, name, count}], crates as [{id, name, count}]
+    Q_INVOKABLE QVariantList playlists() const;
+    Q_INVOKABLE QVariantList crates() const;
+    /// Creates (or completes) one playlist per folder that has tracks in the
+    /// library, named after the folder. Returns {created, updated, added, folders}.
+    Q_INVOKABLE QVariantMap syncPlaylistsFromFolders() const;
+    Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* playlistTracks(int playlistId) const;
+    Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* crateTracks(int crateId) const;
 
   private:
     static void append_source(QQmlListProperty<QmlLibraryAbstractSource>* list,

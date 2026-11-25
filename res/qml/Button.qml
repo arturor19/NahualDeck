@@ -3,6 +3,11 @@ import QtQuick 2
 import QtQuick.Controls 2
 import "Theme"
 
+// NOTE: this button is instantiated dozens of times. It used to stack a DropShadow,
+// two InnerShadows, a Glow and a ColorOverlay on every instance (5 shader-effect
+// nodes each). On a phone the Qt render thread spent most of its time walking and
+// drawing those nodes, so the look is now flat (Rectangle + border) and the icon
+// tint is only created for buttons that really have an icon.
 AbstractButton {
     id: root
 
@@ -21,52 +26,15 @@ AbstractButton {
             id: backgroundImage
 
             anchors.fill: parent
+            border.color: "#353535"
+            border.width: 1
             color: '#2B2B2B'
             radius: 2
-        }
-        DropShadow {
-            id: effect1
-
-            anchors.fill: backgroundImage
-            color: "#80000000"
-            horizontalOffset: 0
-            radius: 1.0
-            source: backgroundImage
-            verticalOffset: 0
-        }
-        InnerShadow {
-            id: effect2
-
-            anchors.fill: backgroundImage
-            color: "#353535"
-            horizontalOffset: 1
-            radius: 1
-            samples: 16
-            source: effect1
-            verticalOffset: 1
-        }
-        InnerShadow {
-            anchors.fill: backgroundImage
-            color: "#353535"
-            horizontalOffset: -1
-            radius: 1
-            samples: 16
-            source: effect2
-            verticalOffset: -1
         }
     }
     contentItem: Item {
         anchors.fill: parent
 
-        Glow {
-            id: labelGlow
-
-            anchors.fill: parent
-            color: label.color
-            radius: 1
-            source: label
-            spread: 0.1
-        }
         Label {
             id: label
 
@@ -81,23 +49,30 @@ AbstractButton {
             verticalAlignment: Text.AlignVCenter
             visible: root.text != null
         }
-        Image {
-            id: image
-
+        Loader {
             anchors.centerIn: parent
-            asynchronous: true
-            fillMode: Image.PreserveAspectFit
             height: icon.height
-            source: icon.source
-            visible: false
             width: icon.width
-        }
-        ColorOverlay {
-            anchors.fill: image
-            antialiasing: true
-            color: root.normalColor
-            source: image
-            visible: icon.source != null
+
+            active: icon.source != null && icon.source.toString() !== ""
+
+            sourceComponent: Item {
+                Image {
+                    id: image
+
+                    anchors.fill: parent
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectFit
+                    source: icon.source
+                    visible: false
+                }
+                ColorOverlay {
+                    anchors.fill: image
+                    antialiasing: true
+                    color: root.normalColor
+                    source: image
+                }
+            }
         }
     }
     states: [
@@ -113,10 +88,6 @@ AbstractButton {
                 color: root.pressedColor
                 target: label
             }
-            PropertyChanges {
-                target: labelGlow
-                visible: true
-            }
         },
         State {
             name: "active"
@@ -130,10 +101,6 @@ AbstractButton {
                 color: root.activeColor
                 target: label
             }
-            PropertyChanges {
-                target: labelGlow
-                visible: true
-            }
         },
         State {
             name: "inactive"
@@ -142,10 +109,6 @@ AbstractButton {
             PropertyChanges {
                 color: root.normalColor
                 target: label
-            }
-            PropertyChanges {
-                target: labelGlow
-                visible: false
             }
         }
     ]

@@ -6,6 +6,7 @@ import QtQuick.Shapes
 import QtQuick.Layouts
 import QtQml.Models // DelegateChoice for Qt >= 6.9
 import Qt.labs.qmlmodels // DelegateChooser
+import "../Picker"
 import "../Theme"
 
 Rectangle {
@@ -390,5 +391,46 @@ Rectangle {
                 fadeTarget: separator
             }
         }
+    }
+
+    // BPM of the loaded track (follows the tempo slider), always visible on the deck
+    Mixxx.ControlProxy {
+        id: bpmProxy
+
+        group: root.group
+        key: "bpm"
+    }
+    Rectangle {
+        readonly property real bpm: bpmProxy.value
+
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        color: "#cc16161a"
+        height: 24
+        radius: 12
+        visible: root.deckPlayer?.isLoaded && !root.minimized
+        width: bpmLabel.implicitWidth + 20
+        z: 50
+
+        Text {
+            id: bpmLabel
+
+            anchors.centerIn: parent
+            color: parent.bpm > 0 ? "white" : "#ff8a3d"
+            font.bold: true
+            font.pixelSize: 14
+            text: parent.bpm > 0 ? qsTr("%1 BPM").arg(parent.bpm.toFixed(1)) : qsTr("SIN BPM")
+        }
+    }
+
+    // Tap the title / cover art to choose the song for this deck
+    MouseArea {
+        anchors.fill: parent
+        enabled: !root.editMode
+        z: 100
+
+        onClicked: PickerState.openFor(root.group)
     }
 }

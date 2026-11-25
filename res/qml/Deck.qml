@@ -99,15 +99,7 @@ Item {
                                                     "type": "row",
                                                     "items": [
                                                         {
-                                                            "type": "hotcueAndStem",
-                                                            "minWidth": 520
-                                                        },
-                                                        {
-                                                            "type": "beatjump",
-                                                            "minWidth": 650
-                                                        },
-                                                        {
-                                                            "type": "loop"
+                                                            "type": "controlTabs"
                                                         }
                                                     ]
                                                 }
@@ -183,8 +175,12 @@ Item {
     MouseArea {
         id: dragArea
 
+        // Only useful (and only safe) while editing the layout: with touch input this area,
+        // which sits under every control of the deck, wins the gesture over the DragHandler
+        // of the sliders (the tempo fader could not be moved at all).
         anchors.fill: root
         drag.target: root
+        enabled: root.editMode
     }
     Skin.SectionBackground {
         anchors.fill: parent
@@ -223,6 +219,26 @@ Item {
                     TapHandler {
                         onDoubleTapped: root.toggleFocus()
                     }
+                }
+            }
+        }
+        DelegateChoice {
+            roleValue: "controlTabs"
+
+            LayoutItem {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 185
+                Layout.minimumWidth: 150
+                editLabel.color: Theme.white
+                editLabel.font.capitalization: Font.AllUppercase
+                editLabel.text: "Loop / Beat Jump / CUE"
+                editOverlay.color: Theme.midGray
+                height: 92
+
+                DeckComponent.ControlTabs {
+                    anchors.fill: parent
+                    currentTrack: root.currentTrack
+                    group: root.group
                 }
             }
         }

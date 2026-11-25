@@ -186,6 +186,8 @@ class QmlLibraryProxy : public QObject {
     bool enginePrimeExportAvailable() const;
 
     Q_INVOKABLE void analyze(const mixxx::qml::QmlTrackProxy* track) const;
+    /// Forgets the saved bar line and grid of a track and queues a fresh analysis.
+    Q_INVOKABLE void reanalyze(const mixxx::qml::QmlTrackProxy* track) const;
     Q_INVOKABLE void createCrate();
     Q_INVOKABLE void createPlaylist();
     Q_INVOKABLE void exportLibrary();

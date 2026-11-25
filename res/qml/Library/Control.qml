@@ -2,12 +2,16 @@ import ".." as Skin
 import "." as LibraryComponent
 import Mixxx 1.0 as Mixxx
 import QtQuick 2.12
+import "../Picker"
 
 Item {
     id: root
 
     property alias focusWidget: focusedWidgetControl.value
 
+    // Knob press / SHIFT+press, only while the track list has the focus
+    signal focusBackward
+    signal focusForward
     signal moveVertical(int offset)
     signal loadSelectedTrack(string group, bool play)
     signal loadSelectedTrackIntoNextAvailableDeck(bool play)
@@ -80,6 +84,24 @@ Item {
 
     Mixxx.ControlProxy {
         group: "[Library]"
+        key: "MoveFocusForward"
+        onValueChanged: (value) => {
+            if (value != 0 && root.focusWidget == Skin.FocusedWidgetControl.WidgetKind.LibraryView)
+                root.focusForward();
+        }
+    }
+
+    Mixxx.ControlProxy {
+        group: "[Library]"
+        key: "MoveFocusBackward"
+        onValueChanged: (value) => {
+            if (value != 0 && root.focusWidget == Skin.FocusedWidgetControl.WidgetKind.LibraryView)
+                root.focusBackward();
+        }
+    }
+
+    Mixxx.ControlProxy {
+        group: "[Library]"
         key: "MoveUp"
         onValueChanged: (value) => {
             if (value != 0 && root.focusWidget == Skin.FocusedWidgetControl.WidgetKind.LibraryView)
@@ -110,7 +132,7 @@ Item {
             required property int index
 
             group: "[Channel" + (index + 1) + "]"
-            enabled: root.focusWidget == Skin.FocusedWidgetControl.WidgetKind.LibraryView
+            enabled: root.focusWidget == Skin.FocusedWidgetControl.WidgetKind.LibraryView && !PickerState.enabled
             onLoadTrackRequested: (play) => {
                 root.loadSelectedTrack(this.group, play);
             }

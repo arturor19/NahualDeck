@@ -66,16 +66,13 @@ Item {
             }
         }
     }
-    Skin.ControlButton {
+    Skin.HeadphoneButton {
         id: pflButton
 
-        activeColor: Theme.pflActiveButtonColor
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         group: root.group
-        key: "pfl"
-        text: "PFL"
-        toggleable: true
+        implicitHeight: 26
     }
 }

@@ -16,8 +16,78 @@ Rectangle {
     readonly property var featureSelection: ItemSelectionModel {
     }
     required property var model
+    // true while the controller (FLX4 browse knob) drives this tree
+    readonly property bool sidebarFocused: focusedWidget.value == Skin.FocusedWidgetControl.WidgetKind.Sidebar
+
+    // A list without children was opened: the owner should hand the focus to the track list.
+    signal leafActivated
+
+    function currentRow() {
+        const idx = featureSelection.currentIndex;
+        if (!idx.valid)
+            return 0;
+        const row = featureView.rowAtIndex(idx);
+        return row < 0 ? 0 : row;
+    }
+    // Rotate: only moves the highlight, never loads anything.
+    function moveSelection(offset) {
+        const rows = featureView.rows;
+        if (rows <= 0 || offset == 0)
+            return;
+        const row = Math.max(0, Math.min(rows - 1, root.currentRow() + offset));
+        featureSelection.select(featureView.modelIndex(0, row), ItemSelectionModel.Rows | ItemSelectionModel.Select | ItemSelectionModel.Clear | ItemSelectionModel.Current);
+        featureView.positionViewAtRow(row, TableView.Contain);
+    }
+    // Press: open the highlighted list. Folders expand/collapse, lists load and hand over focus.
+    function enterCurrent() {
+        const row = root.currentRow();
+        const idx = featureView.modelIndex(0, row);
+        root.model.activate(idx);
+        if (root.model.hasChildren(idx) || root.model.rowCount(idx) > 0) {
+            featureView.toggleExpanded(row);
+        } else {
+            root.leafActivated();
+        }
+    }
+    // SHIFT+press: collapse an open folder, otherwise return to the tracks.
+    function leaveCurrent() {
+        const row = root.currentRow();
+        if (featureView.isExpanded(row)) {
+            featureView.toggleExpanded(row);
+        } else {
+            root.leafActivated();
+        }
+    }
 
     color: Theme.backgroundColor
+
+    Skin.FocusedWidgetControl {
+        id: focusedWidget
+    }
+    Mixxx.ControlProxy {
+        group: "[Library]"
+        key: "MoveVertical"
+        onValueChanged: value => {
+            if (value != 0 && root.sidebarFocused)
+                root.moveSelection(value);
+        }
+    }
+    Mixxx.ControlProxy {
+        group: "[Library]"
+        key: "MoveFocusForward"
+        onValueChanged: value => {
+            if (value != 0 && root.sidebarFocused)
+                root.enterCurrent();
+        }
+    }
+    Mixxx.ControlProxy {
+        group: "[Library]"
+        key: "MoveFocusBackward"
+        onValueChanged: value => {
+            if (value != 0 && root.sidebarFocused)
+                root.leaveCurrent();
+        }
+    }
 
     Component.onCompleted: {
         root.model.activate(root.model.index(0, 0));
@@ -113,7 +183,7 @@ Rectangle {
                                 anchors.leftMargin: 10 + 15 * depth
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                color: current ? Theme.midGray : 'transparent'
+                                color: current ? (root.sidebarFocused ? Qt.darker(Theme.blue, 2.2) : Theme.midGray) : 'transparent'
                                 width: 25
 
                                 Repeater {

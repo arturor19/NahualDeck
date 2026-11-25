@@ -186,12 +186,9 @@ Rectangle {
                 text: "Loop"
                 toggleable: true
             }
-            Skin.ControlButton {
+            Skin.HeadphoneButton {
                 Layout.fillWidth: true
                 group: root.group
-                key: "pfl"
-                text: "PFL"
-                toggleable: true
             }
             Skin.OrientationToggleButton {
                 Layout.fillWidth: true

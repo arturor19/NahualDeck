@@ -1,25 +1,26 @@
 import ".." as Skin
 import Mixxx 1.0 as Mixxx
-import QtQuick 2
+import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
-import QtQuick.Controls 2.12
 import "../Theme"
 
+/// Loop panel: IN / OUT / RECALL and the 8 beatloop sizes laid out like the 8 pads of the
+/// controller's BEAT LOOP mode. The size whose loop is running is lit.
 Rectangle {
     id: root
 
     property color buttonColor: trackLoadedControl.value > 0 ? Theme.buttonActiveColor : Theme.buttonDisableColor
     required property string group
+    readonly property color accent: {
+        const m = /Channel(\d)/.exec(group);
+        const n = m ? parseInt(m[1]) : 1;
+        return ["#3d8bff", "#ff8a3d", "#3fd68f", "#c07bff"][n - 1];
+    }
+    readonly property var sizes: [0.25, 0.5, 1, 2, 4, 8, 16, 32]
+    readonly property var sizeLabels: ["1/4", "1/2", "1", "2", "4", "8", "16", "32"]
 
     color: Theme.deckLoopBackgroundColor
 
-    Label {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        color: Theme.deckLoopLabelColor
-        text: "Loop"
-    }
     Mixxx.ControlProxy {
         id: trackLoadedControl
 
@@ -32,297 +33,112 @@ Rectangle {
         group: root.group
         key: "loop_enabled"
     }
-    BeatSizeSpinBoxBehavior {
+    Mixxx.ControlProxy {
         id: beatloopSize
 
         group: root.group
         key: "beatloop_size"
-        beatSizes: [
-            1 / 32,
-            1 / 16,
-            1 / 8,
-            1 / 4,
-            1 / 2,
-            1,
-            2,
-            4,
-            8,
-            16,
-            32,
-            64,
-            128,
-            256,
-            512
-        ]
     }
-    Mixxx.ControlProxy {
-        id: beatloopActivate
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 6
+        spacing: 6
 
-        group: root.group
-        key: "beatloop_activate"
-    }
-    Mixxx.ControlProxy {
-        id: loopHalve
-
-        group: root.group
-        key: "loop_halve"
-    }
-    Mixxx.ControlProxy {
-        id: loopDouble
-
-        group: root.group
-        key: "loop_double"
-    }
-    RowLayout {
-        anchors {
-            left: parent.left
-            leftMargin: 6
-            right: parent.right
-            rightMargin: 6
-            top: parent.top
-            topMargin: 22
-        }
-        Skin.ControlButton {
-            id: loopInButton
-
+        RowLayout {
             Layout.fillWidth: true
-            Layout.minimumWidth: 28
-            activeColor: root.buttonColor
-            group: root.group
-            implicitHeight: 26
-            key: "loop_in"
-            normalColor: root.buttonColor
-            text: "In"
-        }
-        Skin.ControlButton {
-            id: loopOutButton
+            spacing: 4
 
-            Layout.fillWidth: true
-            Layout.minimumWidth: 28
-            activeColor: root.buttonColor
-            group: root.group
-            implicitHeight: 26
-            key: "loop_out"
-            normalColor: root.buttonColor
-            text: "Out"
-        }
-        Skin.ControlButton {
-            id: loopRecallButton
-
-            Layout.fillWidth: true
-            Layout.minimumWidth: 40
-            activeColor: root.buttonColor
-            group: root.group
-            implicitHeight: 26
-            key: loopEnabled.value ? "loop_enabled" : "reloop_toggle"
-            normalColor: root.buttonColor
-            text: loopEnabled.value ? "exit" : "Recall"
-            toggleable: loopEnabled.value
-        }
-    }
-    RowLayout {
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                if (event.angleDelta.y < 0) {
-                    loopSizeRepeater.adjustSelectedIndex(-1)
-                } else if (event.angleDelta.y > 0) {
-                    loopSizeRepeater.adjustSelectedIndex(1)
-                }
-            }
-        }
-        anchors {
-            bottom: parent.bottom
-            bottomMargin: 6
-            left: parent.left
-            leftMargin: 6
-            right: parent.right
-            rightMargin: 6
-        }
-        Skin.Button {
-            id: loopSizeHalfButton
-
-            activeColor: root.buttonColor
-            implicitHeight: 28
-            implicitWidth: 22
-
-            contentItem: Item {
-                anchors.fill: parent
-
-                Shape {
-                    anchors.centerIn: parent
-                    antialiasing: true
-                    height: 10
-                    layer.enabled: true
-                    layer.samples: 4
-                    width: 12
-
-                    ShapePath {
-                        fillColor: root.buttonColor
-                        startX: 0
-                        startY: 5
-                        strokeColor: 'transparent'
-
-                        PathLine {
-                            x: 12
-                            y: 0
-                        }
-                        PathLine {
-                            x: 12
-                            y: 10
-                        }
-                        PathLine {
-                            x: 0
-                            y: 5
-                        }
-                    }
-                }
-            }
-
-            MouseArea {
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                anchors.fill: parent
-
-                onPressed: mouse => {
-                    if (loopEnabled.value ^ mouse.button == Qt.RightButton) {
-                        loopHalve.trigger();
-                    }
-                    loopSizeRepeater.adjustSelectedIndex(-1);
-                }
-            }
-        }
-        Repeater {
-            id: loopSizeRepeater
-
-            property int selectedIndex: 0
-            property int valueCount: Math.min(Math.max(1, parseInt((root.width - 56) / 40)), 4)
-            property list<double> values: beatloopSize.beatSizes
-
-
-            function adjustSelectedIndex(delta){
-                loopSizeRepeater.selectedIndex = Math.min(Math.max(0, loopSizeRepeater.selectedIndex + delta), loopSizeRepeater.values.length - 1)
-            }
-
-            function update() {
-                let values = [this.values[selectedIndex]];
-                let appendMode = values[0] <= this.values[0];
-                while (values.length < valueCount) {
-                    if (appendMode) {
-                        values.push(values[values.length - 1] * 2);
-                    } else {
-                        values = [values[0] / 2, ...values];
-                    }
-                    if (values[0] == this.values[0]) {
-                        appendMode = true;
-                    } else if (values[values.length - 1] == this.values[this.values.length - 1]) {
-                        appendMode = false;
-                    } else {
-                        appendMode = !appendMode;
-                    }
-                }
-                model = values;
-            }
-
-            Component.onCompleted: {
-                update();
-                selectedIndex = values.indexOf(beatloopSize.value);
-                if (selectedIndex < 0) {
-                    selectedIndex = values.indexOf(4);
-                }
-            }
-            onSelectedIndexChanged: update()
-            onValueCountChanged: update()
-
-            Connections {
-                function onValueChanged() {
-                    if (loopEnabled.value) {
-                        parent.selectedIndex = parent.values.indexOf(beatloopSize.value);
-                    }
-                    parent.update();
-                }
-
-                target: beatloopSize
-            }
-            Skin.Button {
-                id: loopSizeOpt1Button
-
-                property double currentSize: modelData
-                required property int index
-                required property var modelData
-
+            Skin.ControlButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 28
                 activeColor: root.buttonColor
-                highlight: currentSize == beatloopSize.value && trackLoadedControl.value > 0
-                implicitHeight: 28
-                implicitWidth: 33
-                text: beatloopSize.formatBeatSize(currentSize)
-
-                onPressed: {
-                    if (loopEnabled.value) {
-                        beatloopSize.commitText(currentSize.toString());
-                    } else {
-                        sizedBeatloopActivate.trigger();
-                    }
-                }
-
-                Mixxx.ControlProxy {
-                    id: sizedBeatloopActivate
-
-                    group: root.group
-                    key: `beatloop_${currentSize}_activate`
-                }
+                group: root.group
+                implicitHeight: 30
+                key: "loop_in"
+                normalColor: root.buttonColor
+                text: "In"
+            }
+            Skin.ControlButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 28
+                activeColor: root.buttonColor
+                group: root.group
+                implicitHeight: 30
+                key: "loop_out"
+                normalColor: root.buttonColor
+                text: "Out"
+            }
+            Skin.ControlButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 40
+                activeColor: root.buttonColor
+                group: root.group
+                implicitHeight: 30
+                key: loopEnabled.value ? "loop_enabled" : "reloop_toggle"
+                normalColor: root.buttonColor
+                text: loopEnabled.value ? "exit" : "Recall"
+                toggleable: loopEnabled.value
             }
         }
-        Skin.Button {
-            id: loopSizeDoubleButton
+        GridLayout {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            columnSpacing: 4
+            columns: 4
+            rowSpacing: 4
 
-            activeColor: root.buttonColor
-            implicitHeight: 28
-            implicitWidth: 22
+            Repeater {
+                model: root.sizes.length
 
-            contentItem: Item {
-                anchors.fill: parent
+                Rectangle {
+                    id: chip
 
-                Shape {
-                    anchors.centerIn: parent
-                    antialiasing: true
-                    height: 10
-                    layer.enabled: true
-                    layer.samples: 4
-                    width: 12
+                    required property int index
+                    readonly property real size: root.sizes[index]
+                    // the loop of this size is the one running
+                    readonly property bool running: enabledProxy.value > 0
+                    // the size that a new loop would get
+                    readonly property bool chosen: !running && beatloopSize.value === size
 
-                    ShapePath {
-                        capStyle: ShapePath.RoundCap
-                        fillColor: root.buttonColor
-                        fillRule: ShapePath.WindingFill
-                        startX: 0
-                        startY: 0
-                        strokeColor: 'transparent'
+                    Layout.fillHeight: true
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    Layout.preferredWidth: 1
+                    border.color: running || chosen ? root.accent : "#3a3a44"
+                    border.width: running ? 0 : (chosen ? 2 : 1)
+                    color: running ? root.accent : "#26262c"
+                    opacity: trackLoadedControl.value > 0 ? (tapArea.pressed ? 0.7 : 1) : 0.45
+                    radius: 8
 
-                        PathLine {
-                            x: 12
-                            y: 5
-                        }
-                        PathLine {
-                            x: 0
-                            y: 10
-                        }
-                        PathLine {
-                            x: 0
-                            y: 0
-                        }
+                    Mixxx.ControlProxy {
+                        id: enabledProxy
+
+                        group: root.group
+                        key: `beatloop_${chip.size}_enabled`
                     }
-                }
-            }
+                    Mixxx.ControlProxy {
+                        id: toggleProxy
 
-            MouseArea {
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                anchors.fill: parent
-
-                onPressed: mouse => {
-                    if (loopEnabled.value ^ mouse.button == Qt.RightButton) {
-                        loopDouble.trigger();
+                        group: root.group
+                        key: `beatloop_${chip.size}_toggle`
                     }
-                    loopSizeRepeater.adjustSelectedIndex(1);
+                    Text {
+                        anchors.centerIn: parent
+                        color: chip.running ? "#101014" : "white"
+                        font.bold: chip.running || chip.chosen
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                        text: root.sizeLabels[chip.index]
+                    }
+                    MouseArea {
+                        id: tapArea
+
+                        anchors.fill: parent
+                        enabled: trackLoadedControl.value > 0
+                        preventStealing: true
+
+                        onPressed: toggleProxy.trigger()
+                    }
                 }
             }
         }

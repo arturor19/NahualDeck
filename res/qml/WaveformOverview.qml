@@ -136,6 +136,11 @@ Item {
 
         anchors.fill: parent
         color: "transparent"
+        // Hidden until the passthrough state really applies. Without these the
+        // "Passthrough Enabled" text flashes over the overview when the deck is
+        // (re)created, e.g. after switching tabs or loading a track.
+        opacity: 0
+        visible: false
 
         Skin.SectionText {
             anchors.centerIn: parent

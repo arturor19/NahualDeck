@@ -12,12 +12,90 @@ import "../Theme"
 Rectangle {
     id: root
 
+    // true while the "back to lists" bar (not a track) holds the controller cursor
+    property bool backFocused: false
     required property var model
+
+    // The user asked to leave the track list and return to the library tree
+    // (tap on the back bar, press on it with the controller, or SHIFT+press).
+    signal backRequested
+
+    // Controller navigation: rotating up past the first track lands on the
+    // back bar instead of wrapping to the end of the list.
+    function navigate(offset) {
+        if (offset == 0)
+            return;
+        if (root.backFocused) {
+            if (offset > 0) {
+                root.backFocused = false;
+                view.selectionModel.selectRow(0);
+            }
+            return;
+        }
+        const selected = view.selectionModel.selectedIndexes;
+        const row = (selected.length == 0) ? 0 : selected[0].row;
+        if (offset < 0 && row + offset < 0) {
+            root.backFocused = true;
+            view.selectionModel.clear();
+            return;
+        }
+        view.selectionModel.moveSelectionVertical(offset);
+    }
+
+    // Called when a list was opened from the tree: start at its first track.
+    function enterFromSidebar() {
+        root.backFocused = false;
+        view.selectionModel.selectRow(0);
+    }
 
     color: Theme.darkGray
 
+    Rectangle {
+        id: backBar
+
+        anchors.left: parent.left
+        anchors.margins: 5
+        anchors.right: parent.right
+        anchors.top: parent.top
+        color: root.backFocused ? Qt.darker(Theme.blue, 2.2) : Theme.midGray2
+        height: 48
+        radius: 4
+
+        border.color: root.backFocused ? Theme.blue : "transparent"
+        border.width: 2
+
+        Label {
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.textColor
+            font.bold: true
+            font.pixelSize: 16
+            text: "◀  " + qsTr("Back to lists")
+        }
+        MouseArea {
+            anchors.fill: parent
+
+            onClicked: {
+                root.backFocused = false;
+                root.backRequested();
+            }
+        }
+    }
+
     LibraryComponent.Control {
         id: libraryControl
+
+        onFocusBackward: {
+            root.backFocused = false;
+            root.backRequested();
+        }
+        onFocusForward: {
+            if (root.backFocused) {
+                root.backFocused = false;
+                root.backRequested();
+            }
+        }
 
         onFocusWidgetChanged: {
             switch (focusWidget) {
@@ -33,7 +111,7 @@ Rectangle {
             view.loadSelectedTrackIntoNextAvailableDeck(play);
         }
         onMoveVertical: offset => {
-            view.selectionModel.moveSelectionVertical(offset);
+            root.navigate(offset);
         }
     }
     HorizontalHeaderView {
@@ -45,7 +123,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.margins: 5
         anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.top: backBar.bottom
         syncView: view
 
         delegate: Item {
@@ -295,10 +373,10 @@ Rectangle {
         }
 
         Component.onCompleted: this.updateColumnSize()
-        Keys.onDownPressed: this.selectionModel.moveSelectionVertical(1)
+        Keys.onDownPressed: root.navigate(1)
         Keys.onEnterPressed: this.loadSelectedTrackIntoNextAvailableDeck(false)
         Keys.onReturnPressed: this.loadSelectedTrackIntoNextAvailableDeck(false)
-        Keys.onUpPressed: this.selectionModel.moveSelectionVertical(-1)
+        Keys.onUpPressed: root.navigate(-1)
         onModelChanged: this.updateColumnSize()
         onWidthChanged: {
             if (view.updateColumnSize()) {

@@ -10,7 +10,9 @@ Item {
     enum MouseStatus {
         Normal,
         Bending,
-        Scratching
+        Scratching,
+        // finger down, waiting to see if it is a drag (scratch) or a two-finger gesture
+        Pending
     }
 
     required property string group
@@ -263,8 +265,21 @@ Item {
         }
     }
     MouseArea {
+        id: waveMouse
+
         property point mouseAnchor: Qt.point(0, 0)
         property int mouseStatus: WaveformDisplay.MouseStatus.Normal
+
+        // a second finger arrived: stop scratching, the touch area below takes over
+        function abortGesture() {
+            if (mouseStatus === WaveformDisplay.MouseStatus.Scratching) {
+                scratchPositionEnableControl.value = 0;
+                scratchPositionControl.value = 0;
+            } else if (mouseStatus === WaveformDisplay.MouseStatus.Bending) {
+                wheelControl.parameter = 0.5;
+            }
+            mouseStatus = WaveformDisplay.MouseStatus.Normal;
+        }
 
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
@@ -276,6 +291,13 @@ Item {
         }
         onPositionChanged: {
             const diff = mouse.x - mouseAnchor.x;
+            if (mouseStatus === WaveformDisplay.MouseStatus.Pending) {
+                if (Math.abs(diff) < 16)
+                    return;
+                mouseStatus = WaveformDisplay.MouseStatus.Scratching;
+                scratchPositionControl.value = -mouse.x * waveformDisplay.audioSamplePerPixel * 2;
+                scratchPositionEnableControl.value = 1;
+            }
             switch (mouseStatus) {
             case WaveformDisplay.MouseStatus.Bending:
                 {
@@ -299,9 +321,10 @@ Item {
                 if (mouseStatus == WaveformDisplay.MouseStatus.Bending)
                     wheelControl.parameter = 0.5;
 
-                mouseStatus = WaveformDisplay.MouseStatus.Scratching;
-                scratchPositionControl.value = -mouse.x * waveformDisplay.audioSamplePerPixel * 2;
-                scratchPositionEnableControl.value = 1;
+                // The scratch only starts once the finger really drags (see onPositionChanged):
+                // a plain touch, or the first finger of a two-finger gesture, must not
+                // write anything to the engine.
+                mouseStatus = WaveformDisplay.MouseStatus.Pending;
             } else {
                 if (mouseStatus == WaveformDisplay.MouseStatus.Scratching)
                     scratchPositionEnableControl.value = 0;
@@ -310,6 +333,7 @@ Item {
                 mouseStatus = WaveformDisplay.MouseStatus.Bending;
             }
         }
+        onCanceled: abortGesture()
         onReleased: {
             switch (mouseStatus) {
             case WaveformDisplay.MouseStatus.Bending:
@@ -328,6 +352,35 @@ Item {
             } else if (mouse.angleDelta.y > 0 && zoomControl.value < 10.0) {
                 zoomControl.value += 1;
             }
+        }
+    }
+
+    // Touch: two fingers dragged sideways nudge the speed like the outer edge of a
+    // jog wheel (pitch bend); lifting them returns to the normal speed.
+    DragHandler {
+        id: jogDrag
+
+        property real startX: 0
+
+        acceptedDevices: PointerDevice.TouchScreen
+        dragThreshold: 6
+        maximumPointCount: 2
+        minimumPointCount: 2
+        target: null
+
+        onActiveChanged: {
+            wheelControl.parameter = 0.5;
+            if (active) {
+                waveMouse.abortGesture();
+                startX = centroid.position.x;
+            }
+        }
+        onCentroidChanged: {
+            if (!active)
+                return;
+            // dragging by a full width = the full bend range, as with the right mouse button
+            const v = 0.5 + ((centroid.position.x - startX) / root.width);
+            wheelControl.parameter = Math.max(Math.min(v, 1), 0);
         }
     }
 }
