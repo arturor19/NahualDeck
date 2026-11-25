@@ -1184,6 +1184,7 @@ add_library(
   STATIC
   EXCLUDE_FROM_ALL
   src/analyzer/analyzerbeats.cpp
+  src/analyzer/beatphaserefiner.cpp
   src/analyzer/analyzerebur128.cpp
   src/analyzer/analyzergain.cpp
   src/analyzer/analyzerkey.cpp
@@ -1248,6 +1249,7 @@ add_library(
   src/controllers/midi/legacymidicontrollermapping.cpp
   src/controllers/midi/legacymidicontrollermappingfilehandler.cpp
   src/controllers/midi/midicontroller.cpp
+  src/controllers/midi/midistreamparser.cpp
   src/controllers/midi/midienumerator.cpp
   src/controllers/midi/midimessage.cpp
   src/controllers/midi/midioutputhandler.cpp
@@ -1712,7 +1714,9 @@ add_library(
   src/util/workerthread.cpp
   src/util/workerthreadscheduler.cpp
   src/util/xml.cpp
+  src/waveform/framepacer.cpp
   src/waveform/guitick.cpp
+  src/waveform/playpositionstabilizer.cpp
   src/waveform/overviewtype.cpp
   src/waveform/renderers/glwaveformrenderbackground.cpp
   src/waveform/renderers/glvsynctestrenderer.cpp
@@ -1773,6 +1777,7 @@ add_library(
   src/widget/wcoverartlabel.cpp
   src/widget/wcoverartmenu.cpp
   src/widget/wcuemenupopup.cpp
+  src/widget/firstloopcuerequest.cpp
   src/widget/wcuebutton.cpp
   src/widget/wdisplay.cpp
   src/widget/weffectbuttonparametername.cpp
@@ -2878,6 +2883,11 @@ if(BUILD_TESTING)
     src/test/beatmaptest.cpp
     src/test/beatstest.cpp
     src/test/beatstranslatetest.cpp
+    src/test/beatutilsfittest.cpp
+    src/test/beatphaserefinertest.cpp
+    src/test/barpersistencetest.cpp
+    src/test/midistreamparsertest.cpp
+    src/test/firstloopcuetest.cpp
     src/test/borrowabletest.cpp
     src/test/bpmtest.cpp
     src/test/bpmcontrol_test.cpp
@@ -3006,6 +3016,8 @@ if(BUILD_TESTING)
       src/test/nativeeffects_test.cpp
       src/test/ringdelaybuffer_test.cpp
       src/test/sampleutiltest.cpp
+      src/test/framepacer_test.cpp
+      src/test/playpositionstabilizer_test.cpp
       src/test/waveform_upgrade_test.cpp
     )
   endif()
@@ -3796,6 +3808,17 @@ if(PORTMIDI)
   )
 endif()
 
+# Android MIDI (android.media.midi through a Java bridge)
+if(ANDROID)
+  target_compile_definitions(mixxx-lib PUBLIC __ANDROIDMIDI__)
+  target_sources(
+    mixxx-lib
+    PRIVATE
+      src/controllers/midi/androidmidicontroller.cpp
+      src/controllers/midi/androidmidienumerator.cpp
+  )
+endif()
+
 # Protobuf
 add_subdirectory(src/proto)
 target_link_libraries(mixxx-lib PUBLIC mixxx-proto)
@@ -3999,6 +4022,7 @@ if(QML)
     mixxx-qml-lib
     PRIVATE
       src/qml/asyncimageprovider.cpp
+      src/qml/frameprobe.cpp
       src/qml/qmlapplication.cpp
       src/qml/qmlapplicationproxy.cpp
       src/qml/qmlautoreload.cpp
