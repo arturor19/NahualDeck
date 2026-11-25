@@ -252,6 +252,9 @@ PioneerDDJFLX4.toggleLight = function(midiIn, active) {
 
 PioneerDDJFLX4.init = function() {
     engine.setValue("[EffectRack1_EffectUnit1]", "show_focus", 1);
+    engine.setValue("[EffectRack1_EffectUnit2]", "show_focus", 1);
+    // the QML UI (if any) is not ready yet: set up the effect units a little later
+    engine.beginTimer(3000, PioneerDDJFLX4.fxSetup, true);
 
     engine.makeConnection("[Channel1]", "vu_meter", PioneerDDJFLX4.vuMeterUpdate);
     engine.makeConnection("[Channel2]", "vu_meter", PioneerDDJFLX4.vuMeterUpdate);
@@ -261,10 +264,12 @@ PioneerDDJFLX4.init = function() {
 
     engine.softTakeover("[Channel1]", "rate", true);
     engine.softTakeover("[Channel2]", "rate", true);
-    engine.softTakeover("[EffectRack1_EffectUnit1_Effect1]", "meta", true);
-    engine.softTakeover("[EffectRack1_EffectUnit1_Effect2]", "meta", true);
-    engine.softTakeover("[EffectRack1_EffectUnit1_Effect3]", "meta", true);
-    engine.softTakeover("[EffectRack1_EffectUnit1]", "mix", true);
+    for (let u = 1; u <= 2; u++) {
+        for (let e = 1; e <= 3; e++) {
+            engine.softTakeover("[EffectRack1_EffectUnit" + u + "_Effect" + e + "]", "meta", true);
+        }
+        engine.softTakeover("[EffectRack1_EffectUnit" + u + "]", "mix", true);
+    }
 
     const samplerCount = 16;
     if (engine.getValue("[App]", "num_samplers") < samplerCount) {
@@ -287,10 +292,12 @@ PioneerDDJFLX4.init = function() {
     engine.makeConnection("[Channel1]", "loop_enabled", PioneerDDJFLX4.loopToggle);
     engine.makeConnection("[Channel2]", "loop_enabled", PioneerDDJFLX4.loopToggle);
 
-    for (i = 1; i <= 3; i++) {
-        engine.makeConnection("[EffectRack1_EffectUnit1_Effect" + i +"]", "enabled", PioneerDDJFLX4.toggleFxLight);
+    for (let u = 1; u <= 2; u++) {
+        for (let i = 1; i <= 3; i++) {
+            engine.makeConnection("[EffectRack1_EffectUnit" + u + "_Effect" + i + "]", "enabled", PioneerDDJFLX4.toggleFxLight);
+        }
+        engine.makeConnection("[EffectRack1_EffectUnit" + u + "]", "focused_effect", PioneerDDJFLX4.toggleFxLight);
     }
-    engine.makeConnection("[EffectRack1_EffectUnit1]", "focused_effect", PioneerDDJFLX4.toggleFxLight);
 
     // Register callbacks for each deck, when a file is loaded and the number of stems is available
     engine.makeConnection("[Channel1]", "stem_count", PioneerDDJFLX4.stemCountChanged);
@@ -359,23 +366,60 @@ PioneerDDJFLX4.toggleFxLight = function(_value, _group, _control) {
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.shiftBeatFx, enabled);
 };
 
+// Effect unit driven by the Beat FX knobs and buttons: 1 = deck 1, 2 = deck 2.
+// On Android the unit lives in the [Skin],fx_unit control so the screen can change it too.
+PioneerDDJFLX4.fxUnit = 1;
+
+// Deck 1 has effect unit 1 and deck 2 has effect unit 2. Only with the Android UI
+// (the [Skin] controls exist); the desktop skins keep the original single-unit behaviour.
+// The QML UI is created after init(), so this is done on the first use.
+PioneerDDJFLX4.fxSetupDone = false;
+
+PioneerDDJFLX4.fxSetup = function() {
+    if (PioneerDDJFLX4.fxSetupDone || !PioneerDDJFLX4.hasFxPicker()) { return; }
+    PioneerDDJFLX4.fxSetupDone = true;
+    for (let u = 1; u <= 2; u++) {
+        engine.setValue("[EffectRack1_EffectUnit" + u + "]", "group_[Channel1]_enable", u === 1 ? 1 : 0);
+        engine.setValue("[EffectRack1_EffectUnit" + u + "]", "group_[Channel2]_enable", u === 2 ? 1 : 0);
+    }
+    engine.setValue("[Skin]", "fx_unit", 1);
+};
+
+PioneerDDJFLX4.currentFxUnit = function() {
+    PioneerDDJFLX4.fxSetup();
+    if (!PioneerDDJFLX4.hasFxPicker()) { return 1; }
+    const shared = engine.getValue("[Skin]", "fx_unit");
+    return (shared === 1 || shared === 2) ? shared : PioneerDDJFLX4.fxUnit;
+};
+
+PioneerDDJFLX4.fxUnitGroup = function() {
+    return "[EffectRack1_EffectUnit" + PioneerDDJFLX4.currentFxUnit() + "]";
+};
+
+PioneerDDJFLX4.setFxUnit = function(unit) {
+    if (unit === PioneerDDJFLX4.currentFxUnit()) { return; }
+    PioneerDDJFLX4.fxUnit = unit;
+    engine.setValue("[Skin]", "fx_unit", unit);
+    PioneerDDJFLX4.toggleFxLight();
+};
+
 PioneerDDJFLX4.focusedFxGroup = function() {
-    const focusedFx = engine.getValue("[EffectRack1_EffectUnit1]", "focused_effect");
-    return "[EffectRack1_EffectUnit1_Effect" + focusedFx + "]";
+    const focusedFx = engine.getValue(PioneerDDJFLX4.fxUnitGroup(), "focused_effect");
+    return PioneerDDJFLX4.fxUnitGroup().slice(0, -1) + "_Effect" + focusedFx + "]";
 };
 
 PioneerDDJFLX4.beatFxLevelDepthRotate = function(_channel, _control, value) {
     if (PioneerDDJFLX4.shiftButtonDown[0] || PioneerDDJFLX4.shiftButtonDown[1]) {
-        engine.softTakeoverIgnoreNextValue("[EffectRack1_EffectUnit1]", "mix");
+        engine.softTakeoverIgnoreNextValue(PioneerDDJFLX4.fxUnitGroup(), "mix");
         engine.setParameter(PioneerDDJFLX4.focusedFxGroup(), "meta", value / 0x7F);
     } else {
         engine.softTakeoverIgnoreNextValue(PioneerDDJFLX4.focusedFxGroup(), "meta");
-        engine.setParameter("[EffectRack1_EffectUnit1]", "mix", value / 0x7F);
+        engine.setParameter(PioneerDDJFLX4.fxUnitGroup(), "mix", value / 0x7F);
     }
 };
 
 PioneerDDJFLX4.changeFocusedEffectBy = function(numberOfSteps) {
-    let focusedEffect = engine.getValue("[EffectRack1_EffectUnit1]", "focused_effect");
+    let focusedEffect = engine.getValue(PioneerDDJFLX4.fxUnitGroup(), "focused_effect");
 
     // Convert to zero-based index
     focusedEffect -= 1;
@@ -387,29 +431,61 @@ PioneerDDJFLX4.changeFocusedEffectBy = function(numberOfSteps) {
     // Convert back to one-based index
     focusedEffect += 1;
 
-    engine.setValue("[EffectRack1_EffectUnit1]", "focused_effect", focusedEffect);
+    engine.setValue(PioneerDDJFLX4.fxUnitGroup(), "focused_effect", focusedEffect);
+};
+
+// The Android UI has an effect picker popup (res/qml/FxPicker.qml): FX SELECT
+// opens it, the browse knob moves, FX SELECT again applies the effect. Without
+// that UI (desktop skins) the buttons keep cycling the effects.
+PioneerDDJFLX4.hasFxPicker = function() {
+    return engine.getValue("[Skin]", "fx_picker_available") > 0;
 };
 
 PioneerDDJFLX4.beatFxSelectPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
+    if (PioneerDDJFLX4.hasFxPicker()) {
+        engine.setValue("[Skin]", "fx_picker_press", 1);
+        engine.setValue("[Skin]", "fx_picker_press", 0);
+        return;
+    }
     engine.setValue(PioneerDDJFLX4.focusedFxGroup(), "next_effect", value);
 };
 
 PioneerDDJFLX4.beatFxSelectShiftPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
+    if (PioneerDDJFLX4.hasFxPicker() && engine.getValue("[Skin]", "fx_picker_open") > 0) {
+        engine.setValue("[Skin]", "fx_picker_cancel", 1);
+        engine.setValue("[Skin]", "fx_picker_cancel", 0);
+        return;
+    }
     engine.setValue(PioneerDDJFLX4.focusedFxGroup(), "prev_effect", value);
+};
+
+PioneerDDJFLX4.fxPickerOpen = function() {
+    return PioneerDDJFLX4.hasFxPicker() && engine.getValue("[Skin]", "fx_picker_open") > 0;
 };
 
 PioneerDDJFLX4.beatFxLeftPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
+
+    // with the picker open, < and > choose the deck whose effect is being picked
+    if (PioneerDDJFLX4.fxPickerOpen()) {
+        PioneerDDJFLX4.setFxUnit(1);
+        return;
+    }
 
     PioneerDDJFLX4.changeFocusedEffectBy(-1);
 };
 
 PioneerDDJFLX4.beatFxRightPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
+
+    if (PioneerDDJFLX4.fxPickerOpen()) {
+        PioneerDDJFLX4.setFxUnit(2);
+        return;
+    }
 
     PioneerDDJFLX4.changeFocusedEffectBy(1);
 };
@@ -424,30 +500,35 @@ PioneerDDJFLX4.beatFxOnOffPressed = function(_channel, _control, value) {
 PioneerDDJFLX4.beatFxOnOffShiftPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
-    engine.setParameter("[EffectRack1_EffectUnit1]", "mix", 0);
-    engine.softTakeoverIgnoreNextValue("[EffectRack1_EffectUnit1]", "mix");
+    engine.setParameter(PioneerDDJFLX4.fxUnitGroup(), "mix", 0);
+    engine.softTakeoverIgnoreNextValue(PioneerDDJFLX4.fxUnitGroup(), "mix");
 
     for (let i = 1; i <= 3; i++) {
-        engine.setValue("[EffectRack1_EffectUnit1_Effect" + i + "]", "enabled", 0);
+        engine.setValue(PioneerDDJFLX4.fxUnitGroup().slice(0, -1) + "_Effect" + i + "]", "enabled", 0);
     }
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.beatFx, false);
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.shiftBeatFx, false);
 };
 
-PioneerDDJFLX4.beatFxChannel1 = function(_channel, control, value, _status, group) {
-    let enableChannel = 0;
-
-    if (value === 0x7f) { enableChannel = 1; }
-
-    engine.setValue(group, "group_[Channel1]_enable", enableChannel);
+// The CH1 / CH2 positions of the Beat FX selector choose which deck's effect unit
+// the knobs and buttons drive (MASTER keeps the current one).
+// Without the Android UI it enables the channel on the unit, as the original mapping.
+PioneerDDJFLX4.beatFxChannel1 = function(_channel, _control, value, _status, group) {
+    PioneerDDJFLX4.fxSetup();
+    if (PioneerDDJFLX4.hasFxPicker()) {
+        if (value === 0x7f) { PioneerDDJFLX4.setFxUnit(1); }
+        return;
+    }
+    engine.setValue(group, "group_[Channel1]_enable", value === 0x7f ? 1 : 0);
 };
 
-PioneerDDJFLX4.beatFxChannel2 = function(_channel, control, value, _status, group) {
-    let enableChannel = 0;
-
-    if (value === 0x7f) { enableChannel = 1; }
-
-    engine.setValue(group, "group_[Channel2]_enable", enableChannel);
+PioneerDDJFLX4.beatFxChannel2 = function(_channel, _control, value, _status, group) {
+    PioneerDDJFLX4.fxSetup();
+    if (PioneerDDJFLX4.hasFxPicker()) {
+        if (value === 0x7f) { PioneerDDJFLX4.setFxUnit(2); }
+        return;
+    }
+    engine.setValue(group, "group_[Channel2]_enable", value === 0x7f ? 1 : 0);
 };
 
 //
@@ -688,6 +769,13 @@ PioneerDDJFLX4.beatjumpPadPressed = function(_channel, control, value, _status, 
     }
     engine.setValue(group, "beatjump_size", Math.abs(PioneerDDJFLX4.beatjumpSizeForPad[control]));
     engine.setValue(group, "beatjump", PioneerDDJFLX4.beatjumpSizeForPad[control]);
+
+    // Android UI: flash the pad that was pressed (1..8) in the Beat Jump panel
+    if (PioneerDDJFLX4.hasFxPicker()) {
+        const flashControl = "beatjump_flash_" + (group === "[Channel1]" ? 1 : 2);
+        engine.setValue("[Skin]", flashControl, 0);
+        engine.setValue("[Skin]", flashControl, control - 0x20 + 1);
+    }
 };
 
 PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, control, value, _status, group) {
@@ -743,6 +831,17 @@ PioneerDDJFLX4.samplerPlayOutputCallbackFunction = function(value, group, _contr
 
 PioneerDDJFLX4.padModeKeyPressed = function(_channel, _control, value, _status, _group) {
     const deck = (_status === 0x90 ? PioneerDDJFLX4.lights.deck1 : PioneerDDJFLX4.lights.deck2);
+
+    // Tell the Android UI which tab to show (1 = Loop, 2 = Beat Jump, 3 = CUE). The control
+    // only exists in that UI: without it the call is harmless.
+    if (value !== 0) {
+        const tabForPad = {0x6D: 1, 0x20: 2, 0x1B: 3}[_control];
+        if (tabForPad !== undefined && PioneerDDJFLX4.hasFxPicker()) {
+            const tabControl = "pad_tab_" + (_status === 0x90 ? 1 : 2);
+            engine.setValue("[Skin]", tabControl, 0); // so pressing the same mode again still notifies
+            engine.setValue("[Skin]", tabControl, tabForPad);
+        }
+    }
 
     if (_control === 0x1B) {
         PioneerDDJFLX4.toggleLight(deck.hotcueMode, true);

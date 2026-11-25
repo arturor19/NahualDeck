@@ -20,6 +20,9 @@
 #include "controllers/midi/portmidienumerator.h"
 #endif
 
+#ifdef __ANDROIDMIDI__
+#include "controllers/midi/androidmidienumerator.h"
+#endif
 #ifdef __HSS1394__
 #include "controllers/midi/hss1394enumerator.h"
 #endif
@@ -173,6 +176,9 @@ void ControllerManager::slotInitialize() {
 #ifdef __PORTMIDI__
         m_enumerators.push_back(std::make_unique<PortMidiEnumerator>(m_pConfig));
 #endif
+#ifdef __ANDROIDMIDI__
+        m_enumerators.push_back(std::make_unique<AndroidMidiEnumerator>());
+#endif
 #ifdef __HSS1394__
         m_enumerators.push_back(std::make_unique<Hss1394Enumerator>());
 #endif
@@ -286,6 +292,17 @@ void ControllerManager::slotSetUpDevices() {
         // The filename for this device name.
         QString deviceName = sanitizeDeviceName(name);
 
+#ifdef __ANDROIDMIDI__
+        // No UI to enable controllers on the phone: set up the Pioneer DDJ-FLX4
+        // automatically the first time it is seen.
+        if (name.contains(QLatin1String("DDJ-FLX4"), Qt::CaseInsensitive) &&
+                getConfiguredMappingFileForDevice(deviceName).isEmpty()) {
+            qDebug() << "Auto-configuring" << name << "with the DDJ-FLX4 mapping";
+            m_pConfig->setValue(ConfigKey("[Controller]", deviceName), 1);
+            m_pConfig->setValue(ConfigKey(kSettingsGroup, deviceName),
+                    QStringLiteral("Pioneer-DDJ-FLX4.midi.xml"));
+        }
+#endif
         // Check if device is enabled
         if (!m_pConfig->getValue(ConfigKey("[Controller]", deviceName), 0)) {
             continue;

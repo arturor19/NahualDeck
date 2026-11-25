@@ -16,6 +16,7 @@ public class MainActivity extends QtActivityBase {
         // Disable drawing over cutout - isn't working
         WindowManager.LayoutParams lp = this.getWindow().getAttributes();
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
+        this.getWindow().setAttributes(lp);
 
         // Disable system and navigation bar to prevent accidental back or app switch
         WindowInsetsControllerCompat windowInsetsController =
