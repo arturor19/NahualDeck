@@ -1,0 +1,9 @@
+# Emulador de Android para la prueba de humo del APK (sin pantalla). Necesita /dev/kvm.
+FROM mixxx-android-build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libpulse0 libnss3 libxcomposite1 libxcursor1 libxdamage1 libxi6 libxtst6 libasound2t64 \
+        libxkbfile1 libxrandr2 libxfixes3 libxshmfence1 libgbm1 libdrm2 file \
+    && rm -rf /var/lib/apt/lists/*
+RUN sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
+RUN echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" --device pixel_6 --force
+ENV PATH="${PATH}:/usr/lib/android-sdk/emulator:/usr/lib/android-sdk/platform-tools"
