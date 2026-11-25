@@ -49,8 +49,16 @@ class SoundManagerConfig {
 
     static constexpr auto kMaxAudioBufferSizeIndex =
             static_cast<unsigned int>(AudioBufferSizeIndex::Size80xms);
+#ifdef Q_OS_ANDROID
+    // 40 ms (2048 frames @ 44.1 kHz): with two output devices (USB + 3.5 mm jack) the
+    // one that does not drive the engine clock needs headroom, otherwise it crackles.
+    // The UI thread also competes for the CPU on a phone.
+    static constexpr auto kDefaultAudioBufferSizeIndex =
+            static_cast<unsigned int>(AudioBufferSizeIndex::Size40xms);
+#else
     static constexpr auto kDefaultAudioBufferSizeIndex =
             static_cast<unsigned int>(AudioBufferSizeIndex::Size20xms);
+#endif
 
     static const QString kAPINone;
     static const QString kEmptyComboBox;

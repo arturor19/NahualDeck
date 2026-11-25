@@ -93,7 +93,7 @@ public slots:
 
 private:
   void processTempRate(const size_t bufferSamples);
-  double getJogFactor() const;
+  double getJogFactor(double bufferSecs);
   double getWheelFactor() const;
   SyncMode getSyncMode() const;
 
@@ -141,7 +141,8 @@ private:
   std::unique_ptr<PositionScratchController> m_pScratchController;
 
   std::unique_ptr<ControlObject> m_pJog;
-  std::unique_ptr<Rotary> m_pJogFilter;
+  // Smoothed jog (pitch bend) value, in jog ticks per reference buffer. See getJogFactor().
+  double m_jogSmoothed{0.0};
 
   ControlObject* m_pVCEnabled;
   ControlObject* m_pVCScratching;

@@ -2,6 +2,11 @@
 
 #include <mutex>
 
+#ifdef Q_OS_ANDROID
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
+
 #include "analyzer/analyzerbeats.h"
 #include "analyzer/analyzerebur128.h"
 #include "analyzer/analyzergain.h"
@@ -88,6 +93,12 @@ AnalyzerThread::AnalyzerThread(
 }
 
 void AnalyzerThread::doRun() {
+#ifdef Q_OS_ANDROID
+    // QThread::setPriority() does nothing under Linux's normal scheduler, so analysing a track
+    // (loading one that is not analysed yet) competed with the audio and rendering threads and
+    // could make the sound hiccup. Run this thread as a background one (nice 10).
+    setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 10);
+#endif
     std::unique_ptr<AnalysisDao> pAnalysisDao;
     // The thread-local database connection  must not be closed
     // before returning from this function.

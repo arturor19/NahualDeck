@@ -5,6 +5,7 @@
 
 #include <QDialog>
 #include <QObject>
+#include <QVariantList>
 #include <QQmlEngine>
 #include <memory>
 
@@ -157,6 +158,27 @@ class QmlSoundManagerProxy : public QObject {
     Q_INVOKABLE void clearInputs();
     Q_INVOKABLE bool hasMicInputs();
 
+    // Simple routing for phones/tablets: one output for the main mix and one (optional) for
+    // the headphones, picked by name, plus an automatic mode that follows the connected
+    // devices. See res/qml/AudioSheet.qml.
+    // Each entry: {name, kind ("usb"|"jack"|"bluetooth"|"speaker"|"hdmi"|"other"), channels}.
+    Q_INVOKABLE QVariantList simpleOutputChoices() const;
+    Q_INVOKABLE QString simpleMainOutput() const;
+    Q_INVOKABLE QString simpleHeadphoneOutput() const;
+    Q_INVOKABLE bool autoRouting() const;
+    // Only switches the mode (a manual setup keeps the current devices).
+    Q_INVOKABLE void setAutoRouting(bool enabled);
+    // Picks the devices (empty headphones name = no monitor) and switches to manual mode.
+    Q_INVOKABLE void setSimpleRouting(const QString& mainName, const QString& headphoneName);
+    // Back to automatic mode: routes right now according to what is connected.
+    Q_INVOKABLE void applyAutoRouting();
+    // Sample rate chosen in the Audio panel (Hz, 0 = the device's own) and the audio buffer
+    // size index (5 / 6 / 7 = 1024 / 2048 / 4096 frames). Both reopen the audio devices.
+    Q_INVOKABLE int preferredSampleRate() const;
+    Q_INVOKABLE void setPreferredSampleRate(int hz);
+    Q_INVOKABLE unsigned int audioBuffer() const;
+    Q_INVOKABLE void setAudioBuffer(unsigned int sizeIndex);
+
     std::shared_ptr<SoundManager> internal() const;
     Q_INVOKABLE void commit();
 
@@ -167,6 +189,7 @@ class QmlSoundManagerProxy : public QObject {
 
   signals:
     void committed(const QString& error = {});
+    void routingChanged();
 
   private:
     static inline std::shared_ptr<SoundManager> s_pSoundManager;

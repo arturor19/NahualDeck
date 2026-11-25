@@ -524,7 +524,14 @@ void SoundManagerConfig::loadDefaults(SoundManager* soundManager, unsigned int f
     if (flags & SoundManagerConfig::API) {
         QList<QString> apiList = soundManager->getHostAPIList();
         if (!apiList.isEmpty()) {
-#ifdef __LINUX__
+#ifdef Q_OS_ANDROID
+            // Android has no ALSA/JACK: use Oboe (the only host API there).
+            if (apiList.contains(QStringLiteral("Oboe"))) {
+                m_api = QStringLiteral("Oboe");
+            } else {
+                m_api = apiList.first();
+            }
+#elif defined(__LINUX__)
             // Check if PipeWire checkbox selected
             if (m_pSoundManager->isPipewireSelected()) {
                 m_api = SoundManagerConfig::kAPIPipewire;

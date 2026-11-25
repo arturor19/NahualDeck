@@ -1,6 +1,7 @@
 #include "engine/controls/ratecontrol.h"
 
 #include <QtDebug>
+#include <cmath>
 
 #include "control/controlobject.h"
 #include "control/controlpotmeter.h"
@@ -99,7 +100,6 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
           m_pJog(std::make_unique<ControlObject>(
                   ConfigKey(group, QStringLiteral("jog")))),
           // FIXME: The filter length should be dependent on sample rate/block size or something
-          m_pJogFilter(std::make_unique<Rotary>(25)),
           m_pVCEnabled(nullptr),
           m_pVCScratching(nullptr),
           m_pVCMode(nullptr),
@@ -373,24 +373,42 @@ double RateControl::getWheelFactor() const {
     return m_pWheel->get();
 }
 
-double RateControl::getJogFactor() const {
+double RateControl::getJogFactor(double bufferSecs) {
     // FIXME: Sensitivity should be configurable separately?
     constexpr double jogSensitivity = 0.1; // Nudges during playback
+    // The jog value is the sum of the ticks received since the previous audio callback, so
+    // its size depends on how long a callback is. It used to be averaged over the last 25
+    // callbacks, which made both the strength of a nudge and how long it lasted depend on the
+    // audio buffer: with a 93 ms buffer the platter pushed about twice as hard and kept
+    // pushing for over 2 s after the finger stopped (it felt like the deck kept speeding up
+    // or slowing down). Here the ticks are scaled to a reference buffer (1024 frames at
+    // 44.1 kHz, the 20 ms setting it was tuned for) and smoothed with a fixed time constant.
+    constexpr double kReferenceBufferSecs = 1024.0 / 44100.0;
+    constexpr double kJogSmoothingSecs = 0.15;
+    // A stopped platter must give back exactly the normal speed.
+    constexpr double kJogSnapToZero = 1e-4;
+
     double jogValue = m_pJog->get();
 
     // Since m_pJog is an accumulator, reset it since we've used its value.
     if (jogValue != 0.) {
         m_pJog->set(0.);
     }
-
-    double jogValueFiltered = m_pJogFilter->filter(jogValue);
-    double jogFactor = jogValueFiltered * jogSensitivity;
-
-    if (util_isnan(jogValue) || util_isnan(jogFactor)) {
-        jogFactor = 0.0;
+    if (util_isnan(jogValue)) {
+        jogValue = 0.0;
     }
 
-    return jogFactor;
+    if (bufferSecs > 0.0) {
+        const double ticksPerReferenceBuffer = jogValue * (kReferenceBufferSecs / bufferSecs);
+        const double alpha = 1.0 - std::exp(-bufferSecs / kJogSmoothingSecs);
+        m_jogSmoothed += alpha * (ticksPerReferenceBuffer - m_jogSmoothed);
+    } else {
+        m_jogSmoothed = jogValue;
+    }
+    if (util_isnan(m_jogSmoothed) || std::abs(m_jogSmoothed) < kJogSnapToZero) {
+        m_jogSmoothed = 0.0;
+    }
+    return m_jogSmoothed * jogSensitivity;
 }
 
 SyncMode RateControl::getSyncMode() const {
@@ -415,7 +433,11 @@ double RateControl::calculateSpeed(double baserate,
         rate = searching;
     } else {
         double wheelFactor = getWheelFactor();
-        double jogFactor = getJogFactor();
+        const double sampleRate = m_pSampleRate.get();
+        const double bufferSecs = sampleRate > 0.0
+                ? static_cast<double>(samplesPerBuffer) / (2.0 * sampleRate)
+                : 0.0;
+        double jogFactor = getJogFactor(bufferSecs);
         bool bVinylControlEnabled = m_pVCEnabled && m_pVCEnabled->toBool();
         bool useScratch2Value = m_pScratch2Enable->toBool();
 

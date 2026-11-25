@@ -35,6 +35,91 @@
 #ifdef PA_USE_OBOE
 // for PaOboe_InitializeStreamInfo
 #include <pa_oboe.h>
+
+#include <QJniObject>
+#include <QtCore/private/qandroidextras_p.h>
+
+namespace {
+// True if Android reports an output device with this product name as Bluetooth.
+// Bluetooth (A2DP) cannot run exclusive/low-latency AAudio streams: Android
+// disconnects them over and over, so those are opened shared instead.
+bool isBluetoothOutputName(const QString& name) {
+    if (name.isEmpty()) {
+        return false;
+    }
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject outputs = QJniObject::callStaticObjectMethod("org/mixxx/MixxxAudio",
+            "listOutputs",
+            "(Landroid/content/Context;)Ljava/lang/String;",
+            context.object<jobject>());
+    if (!outputs.isValid()) {
+        return false;
+    }
+    const QStringList lines = outputs.toString().split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        const QStringList f = line.split('|'); // id|type|productName|address
+        if (f.size() >= 3 &&
+                (f[1].startsWith(QLatin1String("bluetooth")) ||
+                        f[1].startsWith(QLatin1String("ble_"))) &&
+                !f[2].isEmpty() && name.startsWith(f[2])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// What this output is, when the phone's 3.5 mm jack and a USB audio device are
+// both connected. Android's audio policy sends every stream with the same usage
+// (MEDIA) to a single output, so master on USB + headphones on the jack would
+// both end up on one of them. Measured on a POCO X5 Pro (Android 14):
+//  * a stream with usage ALARM (also NOTIFICATION_RINGTONE, VOICE_COMMUNICATION,
+//    SONIFICATION) and the jack as device really leaves by the jack while a MEDIA
+//    stream plays on USB. ALARM is the cleanest (no voice processing, no call
+//    audio mode). Side effect: it follows Android's alarm volume, not media volume.
+//  * the USB output has no FAST path. A USB stream that asks for LowLatency is
+//    attached to the primary FAST output, which the jack is using, and gets
+//    disconnected over and over. So the USB stream must not ask for LowLatency.
+struct JackUsbRole {
+    bool isJack = false;
+    bool isUsb = false;
+    bool bothPresent = false;
+};
+
+JackUsbRole classifyJackUsbOutput(const QString& name) {
+    JackUsbRole role;
+    if (name.isEmpty()) {
+        return role;
+    }
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject outputs = QJniObject::callStaticObjectMethod("org/mixxx/MixxxAudio",
+            "listOutputs",
+            "(Landroid/content/Context;)Ljava/lang/String;",
+            context.object<jobject>());
+    if (!outputs.isValid()) {
+        return role;
+    }
+    bool hasJack = false;
+    bool hasUsb = false;
+    const QStringList lines = outputs.toString().split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        const QStringList f = line.split('|'); // id|type|productName|address
+        if (f.size() < 3) {
+            continue;
+        }
+        const bool matches = !f[2].isEmpty() && name.startsWith(f[2]);
+        if (f[1].startsWith(QLatin1String("usb_"))) {
+            hasUsb = true;
+            role.isUsb = role.isUsb || matches;
+        } else if (f[1] == QLatin1String("wired_headphones") ||
+                f[1] == QLatin1String("wired_headset")) {
+            hasJack = true;
+            role.isJack = role.isJack || matches;
+        }
+    }
+    role.bothPresent = hasJack && hasUsb;
+    return role;
+}
+} // namespace
 #endif
 
 namespace {
@@ -256,12 +341,30 @@ SoundDeviceStatus SoundDevicePortAudio::open(bool isClkRefDevice, int syncBuffer
 #ifdef PA_USE_OBOE
     PaOboeStreamInfo obeoStreamInfo;
     if (m_deviceTypeId == PaHostApiTypeId::paOboe) {
+        const bool bluetooth =
+                isBluetoothOutputName(QString::fromLocal8Bit(m_deviceInfo->name));
         PaOboe_InitializeStreamInfo(&obeoStreamInfo);
-        obeoStreamInfo.androidOutputUsage = PaOboe_Usage::Media,
-        obeoStreamInfo.androidInputPreset = PaOboe_InputPreset::Generic,
-        obeoStreamInfo.performanceMode = PaOboe_PerformanceMode::LowLatency,
-        obeoStreamInfo.sharingMode = PaOboe_SharingMode::Exclusive,
-        obeoStreamInfo.contentType = PaOboe_ContentType::Music,
+        const JackUsbRole role = classifyJackUsbOutput(
+                QString::fromLocal8Bit(m_deviceInfo->name));
+        const bool jackBesideUsb = role.isJack && role.bothPresent;
+        const bool usbBesideJack = role.isUsb && role.bothPresent;
+        if (jackBesideUsb) {
+            qInfo() << "Android audio: jack output opened with usage ALARM so it"
+                    << "can play at the same time as the USB output";
+        }
+        if (usbBesideJack) {
+            qInfo() << "Android audio: USB output opened without LowLatency (the"
+                    << "jack owns the FAST output)";
+        }
+        obeoStreamInfo.androidOutputUsage =
+                jackBesideUsb ? PaOboe_Usage::Alarm : PaOboe_Usage::Media;
+        obeoStreamInfo.androidInputPreset = PaOboe_InputPreset::Generic;
+        const bool lowLatency = !bluetooth && !usbBesideJack;
+        obeoStreamInfo.performanceMode = lowLatency ? PaOboe_PerformanceMode::LowLatency
+                                                    : PaOboe_PerformanceMode::None;
+        obeoStreamInfo.sharingMode = lowLatency ? PaOboe_SharingMode::Exclusive
+                                                : PaOboe_SharingMode::Shared;
+        obeoStreamInfo.contentType = PaOboe_ContentType::Music;
         obeoStreamInfo.packageName = ANDROID_PACKAGE_NAME;
 
         m_outputParams.hostApiSpecificStreamInfo = (void*)&obeoStreamInfo;

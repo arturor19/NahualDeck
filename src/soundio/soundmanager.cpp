@@ -3,6 +3,14 @@
 #include <qlogging.h>
 
 #include <QLibrary>
+#include <QStringList>
+#include <QTimer>
+#ifdef Q_OS_ANDROID
+#include <android/log.h>
+
+#include <QJniObject>
+#include <QtCore/private/qandroidextras_p.h>
+#endif
 #include <QThread>
 #include <QtGlobal>
 #include <cstring> // for memcpy and strcmp
@@ -113,11 +121,36 @@ SoundManager::SoundManager(
         m_config.loadDefaults(this, SoundManagerConfig::API | SoundManagerConfig::OTHER);
     }
 
+#ifdef Q_OS_ANDROID
+    {
+        // One-time bump for configs saved with the old 20 ms default (see
+        // SoundManagerConfig::kDefaultAudioBufferSizeIndex). Done once so that a
+        // value the user chooses later in the preferences is respected.
+        const ConfigKey tunedKey(QStringLiteral("[Android]"),
+                QStringLiteral("AudioBufferTuned40ms"));
+        if (!m_pConfig->getValue<bool>(tunedKey, false)) {
+            const auto target = static_cast<unsigned int>(
+                    SoundManagerConfig::AudioBufferSizeIndex::Size40xms);
+            if (m_config.getAudioBufferSizeIndex() < target) {
+                qInfo() << "Android audio: raising the audio buffer to 40 ms";
+                m_config.setAudioBufferSizeIndex(target);
+            }
+            m_pConfig->setValue(tunedKey, true);
+        }
+    }
+#endif
+
     if (!isPipewireSelected()) {
         devicesEnumerated();
     }
 
     checkConfig();
+    if (autoRoutingEnabled()) {
+        autoConfigureControllerAudio();
+    }
+#ifdef Q_OS_ANDROID
+    startDeviceWatch();
+#endif
 
     // Don't write config to disk, yet -- it may be reset to defaults in case
     // previously configured devices were not found.
@@ -549,6 +582,14 @@ SoundManagerConfig SoundManager::getConfig() const {
 }
 
 void SoundManager::closeActiveConfig(bool async) {
+#ifdef Q_OS_ANDROID
+    // The multi-second cool-down below is a PulseAudio workaround that Android does not
+    // need: close synchronously and report back right away (also to async callers).
+    Q_UNUSED(async);
+    closeDevices(false, false);
+    completeDevicesClosing();
+    return;
+#endif
     // Close open devices. After this call we will not get any more
     // onDeviceOutputCallback() or pushBuffer() calls because all the
     // SoundDevices are closed. closeDevices() blocks and can take a while.
@@ -584,6 +625,439 @@ void SoundManager::checkConfig() {
     // then the configuration needs to know about that extra deck.
     m_config.setCorrectDeckCount(getConfiguredDeckCount());
     // latency checks itself for validity on SMConfig::setLatency()
+}
+
+namespace {
+// Bluetooth outputs are switched off on Android for now: with a wired output or a USB audio
+// device plugged in, Android routes every stream to it and tears the Bluetooth route down
+// over and over (choppy, stopping sound), and its latency makes it useless for cueing. Only
+// USB and the 3.5 mm jack are offered and auto-routed. Set to true to bring it back.
+constexpr bool kBluetoothOutputEnabled = false;
+// set once the user picks a buffer size in the Audio panel: automatic defaults then keep out
+const ConfigKey kBufferChosenKey(QStringLiteral("[Android]"), QStringLiteral("AudioBufferChosen"));
+} // namespace
+
+void SoundManager::autoConfigureControllerAudio() {
+    // Known controllers that expose a class-compliant USB audio interface.
+    static const QStringList kControllerNames = {QStringLiteral("DDJ-FLX4")};
+
+    const QList<SoundDevicePointer> outputDevices =
+            getDeviceList(m_config.getAPI(), true, false);
+    // Diagnostics: which outputs Mixxx sees and which ones Android reports
+    // (type + name), to route master -> Bluetooth and monitor -> wired headphones.
+    for (const auto& pDevice : outputDevices) {
+        qInfo() << "audio output device:" << pDevice->getDisplayName()
+                << "channels:" << pDevice->getNumOutputChannels().value();
+#ifdef Q_OS_ANDROID
+        __android_log_print(ANDROID_LOG_INFO,
+                "mixxx",
+                "audio output device: '%s' channels: %d",
+                pDevice->getDisplayName().toUtf8().constData(),
+                static_cast<int>(pDevice->getNumOutputChannels().value()));
+#endif
+    }
+    QStringList bluetoothNames; // product names of Android Bluetooth outputs
+    QStringList usbNames;       // product names of Android USB audio outputs
+#ifdef Q_OS_ANDROID
+    {
+        QJniObject context = QNativeInterface::QAndroidApplication::context();
+        QJniObject outputs = QJniObject::callStaticObjectMethod("org/mixxx/MixxxAudio",
+                "listOutputs",
+                "(Landroid/content/Context;)Ljava/lang/String;",
+                context.object<jobject>());
+        if (outputs.isValid()) {
+            const QStringList lines = outputs.toString().split('\n', Qt::SkipEmptyParts);
+            for (const QString& line : lines) {
+                // id|type|productName|address
+                const QStringList f = line.split('|');
+                if (f.size() >= 3 &&
+                        (f[1].startsWith(QLatin1String("bluetooth")) ||
+                                f[1].startsWith(QLatin1String("ble_")))) {
+                    bluetoothNames.append(f[2]);
+                } else if (f.size() >= 3 &&
+                        (f[1] == QLatin1String("usb_device") ||
+                                f[1] == QLatin1String("usb_headset"))) {
+                    usbNames.append(f[2]);
+                }
+            }
+        }
+    }
+#endif
+    if (!kBluetoothOutputEnabled) {
+        bluetoothNames.clear();
+    }
+
+    // Android routing: master -> Bluetooth speaker, monitor (headphones) -> wired
+    // headphones. Takes precedence over the controller's own audio.
+    {
+        SoundDevicePointer pBluetooth;
+        SoundDevicePointer pWired;
+        SoundDevicePointer pUsb;
+        for (const auto& pDevice : outputDevices) {
+            if (pDevice->getNumOutputChannels() < 2) {
+                continue;
+            }
+            const QString name = pDevice->getDisplayName();
+            if (!pUsb) {
+                for (const QString& usb : std::as_const(usbNames)) {
+                    if (!usb.isEmpty() && name.startsWith(usb)) {
+                        pUsb = pDevice;
+                        break;
+                    }
+                }
+                if (pUsb == pDevice) {
+                    continue;
+                }
+            }
+            if (!pBluetooth) {
+                for (const QString& bt : std::as_const(bluetoothNames)) {
+                    if (!bt.isEmpty() && name.startsWith(bt)) {
+                        pBluetooth = pDevice;
+                        break;
+                    }
+                }
+                if (pBluetooth == pDevice) {
+                    continue;
+                }
+            }
+            if (!pWired &&
+                    (name.contains(QLatin1String("wired"), Qt::CaseInsensitive) ||
+                            name.contains(QLatin1String("headset"), Qt::CaseInsensitive))) {
+                pWired = pDevice;
+            }
+        }
+        // Android's audio policy sends ALL media to wired headphones as soon as they
+        // are plugged in: a stream aimed at the Bluetooth speaker is disconnected
+        // and restarted in a loop. So with wired headphones, use them for everything.
+        const auto routeTo = [this](const SoundDevicePointer& pMain,
+                                     const SoundDevicePointer& pHead,
+                                     int headChannelBase) {
+            m_config.clearOutputs();
+            m_config.addOutput(pMain->getDeviceId(),
+                    AudioOutput(AudioPathType::Main,
+                            0,
+                            mixxx::audio::ChannelCount::stereo(),
+                            0));
+            if (pHead) {
+                m_config.addOutput(pHead->getDeviceId(),
+                        AudioOutput(AudioPathType::Headphones,
+                                headChannelBase,
+                                mixxx::audio::ChannelCount::stereo(),
+                                0));
+            }
+            const auto rate = sampleRateFor(pMain);
+            if (getSampleRates(m_config.getAPI()).contains(rate)) {
+                m_config.setSampleRate(rate);
+            }
+        };
+        // A DJ controller with its own audio interface (e.g. DDJ-FLX4) already has a master
+        // and a headphone output: use those instead of the phone's jack, unless a
+        // Bluetooth speaker takes the master.
+        bool controllerPresent = false;
+        for (const auto& pDevice : outputDevices) {
+            for (const auto& known : kControllerNames) {
+                if (pDevice->getNumOutputChannels() >= 2 &&
+                        pDevice->getDisplayName().contains(known, Qt::CaseInsensitive)) {
+                    controllerPresent = true;
+                }
+            }
+        }
+        const char* routing = nullptr;
+        if (pBluetooth && pUsb) {
+            // Master on the Bluetooth speaker, monitor on a USB audio device (its own
+            // headphone output). Android keeps a USB audio route separate from
+            // Bluetooth; the 3.5 mm jack cannot do this (it drags Bluetooth along).
+            routeTo(pBluetooth, pUsb, pUsb->getNumOutputChannels() >= 4 ? 2 : 0);
+            routing = "main -> Bluetooth, monitor -> USB audio device";
+        } else if (controllerPresent) {
+            // Leave `routing` unset: the controller routing further below takes over.
+        } else if (pBluetooth && pWired) {
+            // Bluetooth speaker + wired headphones: Android couples both routes (a second
+            // stream always drags the Bluetooth one to the wired output), so only the
+            // master is opened, pinned to the Bluetooth speaker.
+            // Tried and measured on the POCO X5 Pro: master on Bluetooth (MEDIA) + monitor on
+            // the jack (ALARM) does not work. With the jack plugged, Android sends BOTH
+            // streams to the jack and recreates its audio patch every ~0.45 s (choppy sound).
+            routeTo(pBluetooth, SoundDevicePointer(), 0);
+            routing = "main -> Bluetooth (wired headphones plugged, no separate monitor)";
+        } else if (pUsb && pWired) {
+            // USB audio device + 3.5 mm jack, no Bluetooth: master on USB, monitor on the
+            // jack. Both can play at once only because the jack stream is opened with
+            // usage ALARM (see needsAlarmUsageForJack in sounddeviceportaudio.cpp);
+            // two MEDIA streams would both be sent to USB by Android's audio policy.
+            routeTo(pUsb, pWired, 0);
+            routing = "main -> USB audio device, monitor -> 3.5 mm jack (usage ALARM)";
+        } else if (pWired) {
+            routeTo(pWired, SoundDevicePointer(), 0);
+            routing = "wired headphones for everything";
+        } else if (pBluetooth) {
+            routeTo(pBluetooth, SoundDevicePointer(), 0);
+            routing = "main -> Bluetooth";
+        }
+        if (routing) {
+#ifdef Q_OS_ANDROID
+            __android_log_print(ANDROID_LOG_INFO, "mixxx", "audio routing: %s", routing);
+            {
+                QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+                QJniObject::callStaticMethod<void>("org/mixxx/MixxxDiag",
+                        "start",
+                        "(Landroid/content/Context;)V",
+                        ctx.object<jobject>());
+            }
+#endif
+            qInfo() << "audio routing:" << routing;
+            return;
+        }
+    }
+
+    SoundDevicePointer pController;
+    for (const auto& pDevice : outputDevices) {
+        if (pDevice->getNumOutputChannels() < 2) {
+            continue;
+        }
+        const QString name = pDevice->getDisplayName();
+        for (const auto& known : kControllerNames) {
+            if (name.contains(known, Qt::CaseInsensitive)) {
+                pController = pDevice;
+                break;
+            }
+        }
+        if (pController) {
+            break;
+        }
+    }
+
+    if (!pController) {
+        // No controller connected: make sure there is *some* output so that
+        // the phone/PC speaker works (previous config may point to the
+        // controller that was unplugged).
+        if (!kBluetoothOutputEnabled) {
+            // A configuration saved while Bluetooth was usable must not keep sending the audio
+            // to a Bluetooth speaker.
+            auto& outputs = m_config.getOutputsRef();
+            for (auto it = outputs.begin(); it != outputs.end();) {
+                it = outputKind(it.key().name) == QLatin1String("bluetooth") ? outputs.erase(it)
+                                                                              : std::next(it);
+            }
+        }
+        if (m_config.getOutputs().isEmpty()) {
+            m_config.loadDefaults(this, SoundManagerConfig::DEVICES);
+        }
+        return;
+    }
+
+    const SoundDeviceId id = pController->getDeviceId();
+    const bool hasHeadphones = pController->getNumOutputChannels() >= 4;
+
+    // The controller's audio is USB, which on a phone goes through Android's shared mixer and
+    // cuts out with a small buffer: use the largest one (4096 frames, 93 ms at 44.1 kHz) by default, unless the user
+    // picked a size in the Audio panel.
+    if (!m_pConfig->getValue<bool>(kBufferChosenKey, false) &&
+            m_config.getAudioBufferSizeIndex() < SoundManagerConfig::kMaxAudioBufferSizeIndex) {
+        m_config.setAudioBufferSizeIndex(SoundManagerConfig::kMaxAudioBufferSizeIndex);
+    }
+
+    // Already configured as we want it? Then leave the user's settings alone.
+    bool mainOk = false;
+    const auto outputs = m_config.getOutputs();
+    for (auto it = outputs.constFind(id); it != outputs.constEnd() && it.key() == id; ++it) {
+        if (it.value().getType() == AudioPathType::Main) {
+            mainOk = true;
+        }
+    }
+    if (mainOk) {
+        return;
+    }
+
+    qDebug() << "SoundManager: controller audio detected, auto-configuring:"
+             << pController->getDisplayName();
+    m_config.clearOutputs();
+    m_config.addOutput(id,
+            AudioOutput(AudioPathType::Main, 0, mixxx::audio::ChannelCount::stereo(), 0));
+    if (hasHeadphones) {
+        m_config.addOutput(id,
+                AudioOutput(AudioPathType::Headphones,
+                        2,
+                        mixxx::audio::ChannelCount::stereo(),
+                        0));
+    }
+    const auto rate = sampleRateFor(pController);
+    if (getSampleRates(m_config.getAPI()).contains(rate)) {
+        m_config.setSampleRate(rate);
+    }
+}
+
+namespace {
+const ConfigKey kAutoRoutingKey(QStringLiteral("[Android]"), QStringLiteral("AudioRoutingAuto"));
+const ConfigKey kSampleRateKey(QStringLiteral("[Android]"), QStringLiteral("AudioSampleRate"));
+
+
+#ifdef Q_OS_ANDROID
+// "type|productName|address" lines of the audio outputs Android currently reports.
+QString androidOutputsSignature() {
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject outputs = QJniObject::callStaticObjectMethod("org/mixxx/MixxxAudio",
+            "listOutputsSilent",
+            "(Landroid/content/Context;)Ljava/lang/String;",
+            context.object<jobject>());
+    return outputs.isValid() ? outputs.toString() : QString();
+}
+
+// The same list as seen by the hot-plug watcher: with Bluetooth switched off, a Bluetooth
+// speaker connecting or dropping must not re-route (and briefly cut) the audio.
+QString watchedOutputsSignature() {
+    QString signature = androidOutputsSignature();
+    if (kBluetoothOutputEnabled) {
+        return signature;
+    }
+    QStringList kept;
+    const QStringList lines = signature.split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        if (!line.startsWith(QLatin1String("bluetooth")) && !line.startsWith(QLatin1String("ble_"))) {
+            kept.append(line);
+        }
+    }
+    return kept.join('\n');
+}
+#endif
+} // namespace
+
+int SoundManager::preferredSampleRate() const {
+    // 44.1 kHz unless the user picked something else (the phone's own rate is 48 kHz, which
+    // 'Auto' gives; it cut out more in practice).
+    return m_pConfig->getValue<int>(kSampleRateKey, 44100);
+}
+
+void SoundManager::setPreferredSampleRate(int hz) {
+    m_pConfig->setValue(kSampleRateKey, hz);
+}
+
+mixxx::audio::SampleRate SoundManager::sampleRateFor(const SoundDevicePointer& pDevice) const {
+    const int preferred = preferredSampleRate();
+    if (preferred > 0) {
+        const mixxx::audio::SampleRate rate(preferred);
+        if (getSampleRates(m_config.getAPI()).contains(rate)) {
+            return rate;
+        }
+    }
+    return pDevice->getDefaultSampleRate();
+}
+
+bool SoundManager::autoRoutingEnabled() const {
+    return m_pConfig->getValue<bool>(kAutoRoutingKey, true);
+}
+
+void SoundManager::setAutoRoutingEnabled(bool enabled) {
+    m_pConfig->setValue(kAutoRoutingKey, enabled);
+}
+
+SoundDeviceStatus SoundManager::applyAutoRouting() {
+    closeDevices(false, false);
+    completeDevicesClosing();
+    checkConfig();
+    autoConfigureControllerAudio();
+    const SoundDeviceStatus status = setupDevices();
+    if (status == SoundDeviceStatus::Ok) {
+        m_config.writeToDisk();
+    }
+    emit routingChanged();
+    return status;
+}
+
+bool SoundManager::bluetoothOutputEnabled() {
+    return kBluetoothOutputEnabled;
+}
+
+QString SoundManager::outputKind(const QString& deviceDisplayName) {
+    // PortAudioEnumerator names built-in routes "<product>: <friendly type>".
+    if (deviceDisplayName.contains(QLatin1String(": Wired"), Qt::CaseInsensitive)) {
+        return QStringLiteral("jack");
+    }
+    if (deviceDisplayName.contains(QLatin1String(": Speaker"), Qt::CaseInsensitive) ||
+            deviceDisplayName.contains(QLatin1String(": Earpiece"), Qt::CaseInsensitive)) {
+        return QStringLiteral("speaker");
+    }
+    if (deviceDisplayName.contains(QLatin1String(": HDMI"), Qt::CaseInsensitive)) {
+        return QStringLiteral("hdmi");
+    }
+#ifdef Q_OS_ANDROID
+    // USB / Bluetooth devices carry no suffix: match the product name against Android's list.
+    const QStringList lines = androidOutputsSignature().split('\n', Qt::SkipEmptyParts);
+    for (const QString& line : lines) {
+        const QStringList f = line.split('|');
+        if (f.size() < 2 || f[1].isEmpty() || !deviceDisplayName.startsWith(f[1])) {
+            continue;
+        }
+        if (f[0].startsWith(QLatin1String("usb_"))) {
+            return QStringLiteral("usb");
+        }
+        if (f[0].startsWith(QLatin1String("bluetooth")) || f[0].startsWith(QLatin1String("ble_"))) {
+            return QStringLiteral("bluetooth");
+        }
+    }
+#endif
+    return QStringLiteral("other");
+}
+
+void SoundManager::startDeviceWatch() {
+#ifdef Q_OS_ANDROID
+    m_deviceSignature = watchedOutputsSignature();
+    m_pendingDeviceSignature = m_deviceSignature;
+    m_pDeviceWatchTimer = new QTimer(this);
+    m_pDeviceWatchTimer->setInterval(1500);
+    connect(m_pDeviceWatchTimer, &QTimer::timeout, this, &SoundManager::onDeviceWatchTick);
+    m_pDeviceWatchTimer->start();
+#endif
+}
+
+void SoundManager::onDeviceWatchTick() {
+#ifdef Q_OS_ANDROID
+    const QString now = watchedOutputsSignature();
+    if (now == m_deviceSignature) {
+        m_pendingDeviceSignature = now;
+        m_pendingDeviceTicks = 0;
+        return;
+    }
+    // A device appears in several steps (USB first, then its audio route): only act once
+    // the list has stopped changing for two consecutive ticks.
+    if (now != m_pendingDeviceSignature) {
+        m_pendingDeviceSignature = now;
+        m_pendingDeviceTicks = 0;
+        return;
+    }
+    if (++m_pendingDeviceTicks < 2) {
+        return;
+    }
+    m_deviceSignature = now;
+    m_pendingDeviceTicks = 0;
+    onAndroidAudioDevicesChanged();
+#endif
+}
+
+void SoundManager::onAndroidAudioDevicesChanged() {
+#ifdef Q_OS_ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "mixxx", "audio devices changed: re-routing");
+#endif
+    // Close everything, re-enumerate (PortAudio only scans at initialization), validate the
+    // saved config against the new device list, route again and reopen.
+    closeDevices(false, false);
+    completeDevicesClosing();
+    m_pEnumerator->deinitialize();
+    m_pErrorDevice.clear();
+    queryDevices();
+    devicesEnumerated();
+    checkConfig();
+    if (autoRoutingEnabled()) {
+        autoConfigureControllerAudio();
+    }
+    const SoundDeviceStatus status = setupDevices();
+    if (status == SoundDeviceStatus::Ok) {
+        m_config.writeToDisk();
+    } else {
+        qWarning() << "SoundManager: re-routing after an audio device change failed:"
+                   << static_cast<int>(status);
+    }
+    emit routingChanged();
 }
 
 void SoundManager::onDeviceOutputCallback(const SINT iFramesPerBuffer) {

@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QSharedPointer>
 #include <QString>
+#include <atomic>
 #include <memory>
 
 #include "audio/types.h"
@@ -20,6 +21,7 @@
 #include "util/cmdlineargs.h"
 #include "util/types.h"
 
+class QTimer;
 class EngineMixer;
 class ControlObject;
 class PipewireEnumerator;
@@ -74,6 +76,31 @@ class SoundManager : public QObject {
     // audio operation till it received the `devicesClosed` signal
     void closeActiveConfig(bool async = false);
     void checkConfig();
+    // If a known DJ controller with a USB audio interface (Pioneer DDJ-FLX4)
+    // is connected, route Main (and Headphones if it has 4 channels) to it
+    // so that no manual sound configuration is needed.
+    void autoConfigureControllerAudio();
+
+    // Android: automatic vs manual routing. In automatic mode (the default) the outputs are
+    // routed by autoConfigureControllerAudio() at startup and again whenever an audio
+    // device is plugged in or removed; in manual mode the saved configuration is never
+    // overridden.
+    bool autoRoutingEnabled() const;
+    void setAutoRoutingEnabled(bool enabled);
+    // Re-runs the automatic routing right now and reopens the audio devices.
+    SoundDeviceStatus applyAutoRouting();
+    // Sample rate (Hz) chosen in the Audio panel (default 44100); 0 = the rate of the output device. The
+    // automatic and the simple routing used to force the device's own rate (48 kHz on a phone),
+    // overriding whatever was set in the preferences.
+    int preferredSampleRate() const;
+    void setPreferredSampleRate(int hz);
+    // The rate to open `pDevice` with: the preferred one if it is supported, else its default.
+    mixxx::audio::SampleRate sampleRateFor(const SoundDevicePointer& pDevice) const;
+    // What kind of output a PortAudio device name is: "usb", "jack", "bluetooth",
+    // "speaker", "hdmi" or "other". Only meaningful on Android.
+    static QString outputKind(const QString& deviceDisplayName);
+    // Bluetooth outputs are currently switched off (see kBluetoothOutputEnabled).
+    static bool bluetoothOutputEnabled();
 
     void onDeviceOutputCallback(const SINT iFramesPerBuffer);
 
@@ -95,7 +122,24 @@ class SoundManager : public QObject {
         return m_pNetworkStream;
     }
 
+    /// Diagnostics: every underflow, not only the one-per-500-ms that is reported to the user.
+    /// Real-time safe (atomics only). `codeMask` has bit N set for each underflowHappened(N)
+    /// seen since the last reset; read and cleared by the frame probe (src/qml/frameprobe.cpp).
+    struct UnderflowStats {
+        std::atomic<unsigned> total{0};
+        std::atomic<unsigned> codeMask{0};
+    };
+    static UnderflowStats& underflowStats() {
+        static UnderflowStats s_stats;
+        return s_stats;
+    }
+
     void underflowHappened(int code) {
+        UnderflowStats& stats = underflowStats();
+        stats.total.fetch_add(1, std::memory_order_relaxed);
+        if (code >= 0 && code < 32) {
+            stats.codeMask.fetch_or(1u << code, std::memory_order_relaxed);
+        }
         m_underflowHappened = 1;
         // Disable the engine warnings by default, because printing a warning is a
         // locking function that will make the problem worse
@@ -161,6 +205,8 @@ class SoundManager : public QObject {
     void deviceDisconnected(const AudioPath* pPath);
 
     void devicesUpdated(); // emitted when pointers to SoundDevices go stale
+    // Emitted after the output routing was changed automatically (hot-plug, auto mode).
+    void routingChanged();
     void devicesSetup(); // emitted when the sound devices have been set up
     void devicesClosed(); // emitted when the sound devices have been closed and resources freed
     void outputRegistered(const AudioOutput& output, AudioSource* src);
@@ -176,6 +222,11 @@ class SoundManager : public QObject {
     void devicesEnumerated();
 
   private:
+    // Android: poll the list of audio outputs and re-route when it changes (hot-plug).
+    void startDeviceWatch();
+    void onDeviceWatchTick();
+    void onAndroidAudioDevicesChanged();
+
     // Closes all the devices and empties the list of devices we have.
     void clearDeviceList(bool sleepAfterClosing);
 
@@ -211,4 +262,10 @@ class SoundManager : public QObject {
     QSharedPointer<EngineNetworkStream> m_pNetworkStream;
     QSharedPointer<SoundDeviceNetwork> m_pNetworkDevice;
     bool m_pipewireEnabled;
+
+    // Hot-plug watcher (Android only, unused elsewhere).
+    QTimer* m_pDeviceWatchTimer = nullptr;
+    QString m_deviceSignature;        // last applied set of outputs
+    QString m_pendingDeviceSignature; // newer set, waiting to be stable
+    int m_pendingDeviceTicks = 0;
 };

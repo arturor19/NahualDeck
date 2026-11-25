@@ -2,6 +2,7 @@
 
 #include <qqmlengine.h>
 
+#include <QVariantMap>
 #include <memory>
 
 #include "moc_qmlsoundmanagerproxy.cpp"
@@ -85,6 +86,10 @@ QmlSoundManagerProxy::QmlSoundManagerProxy(
           m_pSoundManager(pSoundManager),
           m_keylockEngine(kKeylockEngineCfgkey),
           m_config(m_pSoundManager->getConfig()) {
+    connect(m_pSoundManager.get(), &SoundManager::routingChanged, this, [this]() {
+        m_config = m_pSoundManager->getConfig();
+        emit routingChanged();
+    });
     connect(m_pSoundManager.get(), &SoundManager::devicesClosed, this, [this]() {
         SoundDeviceStatus status = SoundDeviceStatus::Ok;
         {
@@ -102,6 +107,8 @@ QmlSoundManagerProxy::QmlSoundManagerProxy(
             emit committed();
         }
         m_config = m_pSoundManager->getConfig();
+        // The routing may have been changed from the UI (manual selection): let it refresh.
+        emit routingChanged();
     });
 }
 
@@ -259,6 +266,148 @@ std::shared_ptr<SoundManager> QmlSoundManagerProxy::internal() const {
 void QmlSoundManagerProxy::commit() {
     m_commitInProgress.storeRelease(1);
     m_pSoundManager->closeActiveConfig(true);
+}
+
+} // namespace qml
+} // namespace mixxx
+
+namespace mixxx {
+namespace qml {
+
+QVariantList QmlSoundManagerProxy::simpleOutputChoices() const {
+    QVariantList choices;
+    const QList<SoundDevicePointer> devices =
+            m_pSoundManager->getDeviceList(m_pSoundManager->getConfig().getAPI(), true, false);
+    for (const auto& pDevice : devices) {
+        if (pDevice->getNumOutputChannels() < 2) {
+            continue;
+        }
+        const QString kind = SoundManager::outputKind(pDevice->getDisplayName());
+        if (kind == QLatin1String("bluetooth") && !SoundManager::bluetoothOutputEnabled()) {
+            continue;
+        }
+        QVariantMap entry;
+        entry[QStringLiteral("name")] = pDevice->getDisplayName();
+        entry[QStringLiteral("kind")] = kind;
+        entry[QStringLiteral("channels")] = static_cast<int>(pDevice->getNumOutputChannels().value());
+        choices.append(entry);
+    }
+    return choices;
+}
+
+namespace {
+QString deviceNameForPath(const std::shared_ptr<SoundManager>& pManager, AudioPathType type) {
+    const SoundManagerConfig config = pManager->getConfig();
+    const auto outputs = config.getOutputs();
+    const QList<SoundDevicePointer> devices = pManager->getDeviceList(config.getAPI(), true, false);
+    for (const auto& pDevice : devices) {
+        for (auto it = outputs.constFind(pDevice->getDeviceId());
+                it != outputs.constEnd() && it.key() == pDevice->getDeviceId();
+                ++it) {
+            if (it.value().getType() == type) {
+                return pDevice->getDisplayName();
+            }
+        }
+    }
+    return QString();
+}
+} // namespace
+
+QString QmlSoundManagerProxy::simpleMainOutput() const {
+    return deviceNameForPath(m_pSoundManager, AudioPathType::Main);
+}
+
+QString QmlSoundManagerProxy::simpleHeadphoneOutput() const {
+    return deviceNameForPath(m_pSoundManager, AudioPathType::Headphones);
+}
+
+bool QmlSoundManagerProxy::autoRouting() const {
+    return m_pSoundManager->autoRoutingEnabled();
+}
+
+void QmlSoundManagerProxy::setAutoRouting(bool enabled) {
+    m_pSoundManager->setAutoRoutingEnabled(enabled);
+}
+
+void QmlSoundManagerProxy::setSimpleRouting(
+        const QString& mainName, const QString& headphoneName) {
+    SoundManagerConfig config = m_pSoundManager->getConfig();
+    const QList<SoundDevicePointer> devices = m_pSoundManager->getDeviceList(config.getAPI(), true, false);
+    SoundDevicePointer pMain;
+    SoundDevicePointer pHead;
+    for (const auto& pDevice : devices) {
+        if (!pMain && pDevice->getDisplayName() == mainName) {
+            pMain = pDevice;
+        }
+        if (!pHead && !headphoneName.isEmpty() && pDevice->getDisplayName() == headphoneName) {
+            pHead = pDevice;
+        }
+    }
+    if (!pMain) {
+        return;
+    }
+    config.clearOutputs();
+    config.addOutput(pMain->getDeviceId(),
+            AudioOutput(AudioPathType::Main, 0, mixxx::audio::ChannelCount::stereo(), 0));
+    if (pHead) {
+        // The headphones are channels 3-4 when they share a 4-channel device with the main mix.
+        const unsigned char base = (pHead == pMain && pHead->getNumOutputChannels() >= 4) ? 2 : 0;
+        config.addOutput(pHead->getDeviceId(),
+                AudioOutput(AudioPathType::Headphones,
+                        base,
+                        mixxx::audio::ChannelCount::stereo(),
+                        0));
+    }
+    const auto rate = m_pSoundManager->sampleRateFor(pMain);
+    if (m_pSoundManager->getSampleRates(config.getAPI()).contains(rate)) {
+        config.setSampleRate(rate);
+    }
+    m_pSoundManager->setAutoRoutingEnabled(false);
+    m_config = config;
+    commit();
+}
+
+int QmlSoundManagerProxy::preferredSampleRate() const {
+    return m_pSoundManager->preferredSampleRate();
+}
+
+void QmlSoundManagerProxy::setPreferredSampleRate(int hz) {
+    m_pSoundManager->setPreferredSampleRate(hz);
+    if (m_pSoundManager->autoRoutingEnabled()) {
+        // routes again with the new rate
+        m_pSoundManager->applyAutoRouting();
+        m_config = m_pSoundManager->getConfig();
+        emit routingChanged();
+        return;
+    }
+    SoundManagerConfig config = m_pSoundManager->getConfig();
+    const mixxx::audio::SampleRate rate(hz);
+    if (hz > 0 && m_pSoundManager->getSampleRates(config.getAPI()).contains(rate)) {
+        config.setSampleRate(rate);
+        m_config = config;
+        commit();
+    }
+}
+
+unsigned int QmlSoundManagerProxy::audioBuffer() const {
+    return m_pSoundManager->getConfig().getAudioBufferSizeIndex();
+}
+
+void QmlSoundManagerProxy::setAudioBuffer(unsigned int sizeIndex) {
+    // from now on the automatic routing leaves the buffer size alone
+    m_pSoundManager->userSettings()->setValue(
+            ConfigKey(QStringLiteral("[Android]"), QStringLiteral("AudioBufferChosen")), true);
+    SoundManagerConfig config = m_pSoundManager->getConfig();
+    config.setAudioBufferSizeIndex(sizeIndex);
+    m_config = config;
+    commit();
+}
+
+void QmlSoundManagerProxy::applyAutoRouting() {
+    m_pSoundManager->setAutoRoutingEnabled(true);
+    m_pSoundManager->applyAutoRouting();
+    m_config = m_pSoundManager->getConfig();
+    emit routingChanged();
 }
 
 } // namespace qml

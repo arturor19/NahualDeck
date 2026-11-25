@@ -1,0 +1,576 @@
+import "Theme"
+import Mixxx 1.0 as Mixxx
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+/// Audio panel: which output plays the main mix and which one the headphones (automatic
+/// by default, follows the connected devices), plus the delay alignment. With the master
+/// on USB (which arrives late) and the monitor on the 3.5 mm jack, delay the headphones
+/// until both sound together. Bluetooth is not offered (see SoundManager).
+/// Delays are stored by Mixxx ([Master],headDelay / delay, 0-500 ms).
+Popup {
+    id: root
+
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    height: Math.min(parent ? parent.height - 12 : 480, 560)
+    modal: false
+    padding: 14
+    parent: Overlay.overlay
+    width: Math.min(parent ? parent.width - 24 : 640, 660)
+    x: Math.round(((parent ? parent.width : width) - width) / 2)
+    y: Math.round(((parent ? parent.height : height) - height) / 2)
+    z: 900
+
+    background: Rectangle {
+        border.color: Qt.alpha(Theme.blue, 0.55)
+        border.width: 2
+        color: "#f016161a"
+        radius: 16
+    }
+    enter: Transition {
+        NumberAnimation {
+            duration: 140
+            from: 0
+            property: "opacity"
+            to: 1
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            duration: 100
+            property: "opacity"
+            to: 0
+        }
+    }
+
+    // --- Output routing -----------------------------------------------------------
+    property bool autoRouting: true
+    // 0 = the rate of the output device; 5 / 6 / 7 = 1024 / 2048 / 4096 frames (23 / 46 / 93 ms at 44.1 kHz)
+    property int bufferIndex: 6
+    property int sampleRatePref: 0
+    property var choices: []
+    property string headName: ""
+    property string mainName: ""
+
+    function refresh() {
+        choices = Mixxx.SoundManager.simpleOutputChoices();
+        mainName = Mixxx.SoundManager.simpleMainOutput();
+        headName = Mixxx.SoundManager.simpleHeadphoneOutput();
+        autoRouting = Mixxx.SoundManager.autoRouting();
+        sampleRatePref = Mixxx.SoundManager.preferredSampleRate();
+        bufferIndex = Mixxx.SoundManager.audioBuffer();
+    }
+    function channelsOf(name) {
+        for (let i = 0; i < choices.length; ++i) {
+            if (choices[i].name === name)
+                return choices[i].channels;
+        }
+        return 0;
+    }
+    function kindLabel(kind) {
+        switch (kind) {
+        case "usb":
+            return qsTr("🔌 USB");
+        case "jack":
+            return qsTr("🎧 Jack 3.5 mm");
+        case "speaker":
+            return qsTr("📱 Bocina del celular");
+        case "hdmi":
+            return qsTr("📺 HDMI");
+        default:
+            return qsTr("🔈 Salida");
+        }
+    }
+    // Two roles can share a device only if it has 4 channels (main 1-2, headphones 3-4).
+    function conflicts(name, otherName) {
+        return name === otherName && channelsOf(name) < 4;
+    }
+
+    onAboutToShow: refresh()
+
+    Connections {
+        function onRoutingChanged() {
+            root.refresh();
+        }
+
+        target: Mixxx.SoundManager
+    }
+
+    /// A selectable output: kind + device name
+    component OutputChip: Rectangle {
+        id: chip
+
+        property color accent: Theme.blue
+        property bool disabled: false
+        property string kind: ""
+        property string label: ""
+        property bool selected: false
+
+        signal clicked
+
+        // implicit size for use inside a Flow (Layout.* is ignored there), Layout.* for
+        // use inside a RowLayout
+        Layout.preferredHeight: 52
+        Layout.preferredWidth: 168
+        border.color: selected ? accent : "#3a3a44"
+        implicitHeight: 52
+        implicitWidth: 168
+        border.width: selected ? 2 : 1
+        color: chipArea.pressed ? "#3a3a42" : (selected ? Qt.alpha(accent, 0.18) : "#2a2a30")
+        opacity: disabled ? 0.35 : 1
+        radius: 10
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 1
+            width: parent.width - 16
+
+            Text {
+                color: "white"
+                elide: Text.ElideRight
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                text: chip.kind
+                width: parent.width
+            }
+            Text {
+                color: Theme.lightGray2
+                elide: Text.ElideRight
+                font.pixelSize: 11
+                horizontalAlignment: Text.AlignHCenter
+                text: chip.label
+                visible: text.length > 0
+                width: parent.width
+            }
+        }
+        MouseArea {
+            id: chipArea
+
+            anchors.fill: parent
+            enabled: !chip.disabled
+
+            onClicked: chip.clicked()
+        }
+    }
+
+    /// Role row: title + wrapping list of chips
+    component RoleRow: ColumnLayout {
+        id: role
+
+        property color accent: Theme.blue
+        property bool allowNone: false
+        property string current: ""
+        property string otherName: ""
+        required property string title
+
+        signal picked(string name)
+
+        Layout.fillWidth: true
+        spacing: 6
+
+        Text {
+            color: "white"
+            font.family: Theme.fontFamily
+            font.pixelSize: 16
+            font.weight: Font.DemiBold
+            text: role.title
+        }
+        Flow {
+            Layout.fillWidth: true
+            // A Flow inside a layout reports 0 height until it knows its width: follow the
+            // laid out children instead.
+            Layout.preferredHeight: childrenRect.height
+            spacing: 8
+
+            OutputChip {
+                accent: role.accent
+                kind: qsTr("— Ninguno")
+                selected: role.current === ""
+                visible: role.allowNone
+
+                onClicked: role.picked("")
+            }
+            Repeater {
+                model: root.choices
+
+                delegate: OutputChip {
+                    required property var modelData
+
+                    accent: role.accent
+                    disabled: root.conflicts(modelData.name, role.otherName)
+                    kind: root.kindLabel(modelData.kind)
+                    label: modelData.name
+                    selected: role.current === modelData.name
+
+                    onClicked: role.picked(modelData.name)
+                }
+            }
+        }
+    }
+
+    /// One delay control: big value, -10/-1/+1/+10 and a slider
+    component DelayRow: ColumnLayout {
+        id: row
+
+        property color accent: Theme.blue
+        required property string ctrlKey
+        required property string subtitle
+        required property string title
+
+        Layout.fillWidth: true
+        spacing: 4
+
+        Mixxx.ControlProxy {
+            id: proxy
+
+            group: "[Master]"
+            key: row.ctrlKey
+        }
+        function nudge(d) {
+            proxy.value = Math.max(0, Math.min(500, Math.round(proxy.value) + d));
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Text {
+                    color: "white"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    text: row.title
+                }
+                Text {
+                    Layout.fillWidth: true
+                    color: Theme.lightGray2
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                    text: row.subtitle
+                }
+            }
+            Repeater {
+                model: [-10, -1]
+
+                delegate: Rectangle {
+                    required property int modelData
+
+                    Layout.preferredHeight: 40
+                    Layout.preferredWidth: 52
+                    color: minusArea.pressed ? "#3a3a42" : "#2a2a30"
+                    radius: 10
+
+                    Text {
+                        anchors.centerIn: parent
+                        color: "white"
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        text: parent.modelData
+                    }
+                    MouseArea {
+                        id: minusArea
+
+                        anchors.fill: parent
+
+                        onClicked: row.nudge(parent.modelData)
+                    }
+                }
+            }
+            Rectangle {
+                Layout.preferredHeight: 40
+                Layout.preferredWidth: 96
+                border.color: row.accent
+                border.width: 2
+                color: "#101014"
+                radius: 10
+
+                Text {
+                    anchors.centerIn: parent
+                    color: "white"
+                    font.bold: true
+                    font.pixelSize: 20
+                    text: Math.round(proxy.value) + " ms"
+                }
+            }
+            Repeater {
+                model: [1, 10]
+
+                delegate: Rectangle {
+                    required property int modelData
+
+                    Layout.preferredHeight: 40
+                    Layout.preferredWidth: 52
+                    color: plusArea.pressed ? "#3a3a42" : "#2a2a30"
+                    radius: 10
+
+                    Text {
+                        anchors.centerIn: parent
+                        color: "white"
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        text: "+" + parent.modelData
+                    }
+                    MouseArea {
+                        id: plusArea
+
+                        anchors.fill: parent
+
+                        onClicked: row.nudge(parent.modelData)
+                    }
+                }
+            }
+        }
+        Slider {
+            Layout.fillWidth: true
+            from: 0
+            stepSize: 1
+            to: 500
+            value: proxy.value
+
+            onMoved: proxy.value = value
+        }
+    }
+
+    contentItem: Flickable {
+        clip: true
+        contentHeight: column.implicitHeight
+        contentWidth: width
+        boundsBehavior: Flickable.StopAtBounds
+
+        ScrollBar.vertical: ScrollBar {
+        }
+
+        ColumnLayout {
+            id: column
+
+            spacing: 10
+            width: parent.width - 12
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Text {
+                    Layout.fillWidth: true
+                    color: "white"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    text: qsTr("Audio")
+                }
+                Text {
+                    color: Theme.lightGray2
+                    font.pixelSize: 22
+                    text: "✕"
+
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -10
+
+                        onClicked: root.close()
+                    }
+                }
+            }
+
+            // Automatic / manual
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                OutputChip {
+                    Layout.preferredWidth: 200
+                    accent: "#3fd68f"
+                    kind: qsTr("⚡ Automático")
+                    label: qsTr("Sigue lo que conectes")
+                    selected: root.autoRouting
+
+                    onClicked: Mixxx.SoundManager.applyAutoRouting()
+                }
+                OutputChip {
+                    Layout.preferredWidth: 200
+                    accent: Theme.blue
+                    kind: qsTr("🎛 Manual")
+                    label: qsTr("Tú eliges las salidas")
+                    selected: !root.autoRouting
+
+                    onClicked: {
+                        Mixxx.SoundManager.setAutoRouting(false);
+                        root.autoRouting = false;
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                color: Theme.lightGray2
+                font.pixelSize: 12
+                text: root.autoRouting ? qsTr("Al conectar un DDJ-FLX4, una tarjeta USB o audífonos, Mixxx elige solo dónde suena el master y dónde el monitoreo.") : qsTr("Elige abajo una salida para el master y otra para los audífonos. Pulsa Automático para volver a que Mixxx decida.")
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                color: "#ffb84d"
+                font.pixelSize: 12
+                text: qsTr("No se detectaron salidas de audio.")
+                visible: root.choices.length === 0
+            }
+            RoleRow {
+                accent: Theme.blue
+                current: root.mainName
+                otherName: root.headName
+                title: qsTr("🔊  Master (lo que escucha el público)")
+
+                onPicked: name => Mixxx.SoundManager.setSimpleRouting(name, root.headName)
+            }
+            RoleRow {
+                accent: "#3fd68f"
+                allowNone: true
+                current: root.headName
+                otherName: root.mainName
+                title: qsTr("🎧  Auriculares (monitoreo / cue)")
+
+                onPicked: name => Mixxx.SoundManager.setSimpleRouting(root.mainName, name)
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: "#3a3a44"
+            }
+            Text {
+                color: "white"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+                text: qsTr("🎚  Calidad del audio")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.preferredWidth: 90
+                    color: Theme.lightGray2
+                    font.pixelSize: 13
+                    text: qsTr("Frecuencia")
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: Theme.blue
+                    kind: qsTr("Auto")
+                    label: qsTr("La del dispositivo")
+                    selected: root.sampleRatePref === 0
+
+                    onClicked: {
+                        Mixxx.SoundManager.setPreferredSampleRate(0);
+                        root.sampleRatePref = 0;
+                    }
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: Theme.blue
+                    kind: qsTr("44.1 kHz")
+                    selected: root.sampleRatePref === 44100
+
+                    onClicked: {
+                        Mixxx.SoundManager.setPreferredSampleRate(44100);
+                        root.sampleRatePref = 44100;
+                    }
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: Theme.blue
+                    kind: qsTr("48 kHz")
+                    selected: root.sampleRatePref === 48000
+
+                    onClicked: {
+                        Mixxx.SoundManager.setPreferredSampleRate(48000);
+                        root.sampleRatePref = 48000;
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.preferredWidth: 90
+                    color: Theme.lightGray2
+                    font.pixelSize: 13
+                    text: qsTr("Buffer")
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: "#3fd68f"
+                    kind: qsTr("23 ms")
+                    label: qsTr("Menos retraso")
+                    selected: root.bufferIndex === 5
+
+                    onClicked: {
+                        Mixxx.SoundManager.setAudioBuffer(5);
+                        root.bufferIndex = 5;
+                    }
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: "#3fd68f"
+                    kind: qsTr("46 ms")
+                    label: qsTr("Equilibrado")
+                    selected: root.bufferIndex === 6
+
+                    onClicked: {
+                        Mixxx.SoundManager.setAudioBuffer(6);
+                        root.bufferIndex = 6;
+                    }
+                }
+                OutputChip {
+                    Layout.preferredWidth: 130
+                    accent: "#3fd68f"
+                    kind: qsTr("93 ms")
+                    label: qsTr("Menos cortes")
+                    selected: root.bufferIndex === 7
+
+                    onClicked: {
+                        Mixxx.SoundManager.setAudioBuffer(7);
+                        root.bufferIndex = 7;
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                color: Theme.lightGray2
+                font.pixelSize: 12
+                text: qsTr("Más buffer = menos cortes pero más retraso al tocar. Cambiar cualquiera reabre el audio (unos segundos sin sonido).")
+                wrapMode: Text.WordWrap
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: "#3a3a44"
+            }
+            Text {
+                Layout.fillWidth: true
+                color: Theme.lightGray2
+                font.pixelSize: 12
+                text: qsTr("Alineación: el USB llega más tarde que el jack. Retrasa los audífonos hasta que suenen parejos con el master.")
+                wrapMode: Text.WordWrap
+            }
+            DelayRow {
+                accent: "#3fd68f"
+                ctrlKey: "headDelay"
+                subtitle: qsTr("Súbelo si los audífonos se escuchan ANTES que el master")
+                title: qsTr("🎧  Retraso de audífonos")
+            }
+            DelayRow {
+                accent: "#ff8a3d"
+                ctrlKey: "delay"
+                subtitle: qsTr("Para alinear el master con otra salida más lenta")
+                title: qsTr("🔊  Retraso del master")
+            }
+        }
+    }
+}
