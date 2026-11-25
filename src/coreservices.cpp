@@ -668,6 +668,58 @@ void CoreServices::initialize() {
         }
     }
 
+#ifdef Q_OS_ANDROID
+    // Removable storage (USB stick / SD card) is mounted by Android at /storage/<volume id>.
+    // Only the internal Music directory is registered on first start, so add every mounted
+    // removable volume as a library directory too. Volumes that are already in the library are
+    // skipped, so this is a no-op on later starts. Volumes are looked at on every start only:
+    // plug the stick in before opening the app. (An app cannot list /storage, so Android is
+    // asked which volumes are mounted.)
+    {
+        QJniObject context = QNativeInterface::QAndroidApplication::context();
+        QJniObject jVolumes = QJniObject::callStaticObjectMethod("org/mixxx/MixxxStorage",
+                "removableVolumes",
+                "(Landroid/content/Context;)Ljava/lang/String;",
+                context.object<jobject>());
+        const bool volumesKnown = jVolumes.isValid();
+        const QStringList volumes = volumesKnown
+                ? jVolumes.toString().split('\n', Qt::SkipEmptyParts)
+                : QStringList();
+        qInfo() << "Android removable volumes mounted:" << volumes;
+
+        // Forget the removable volumes that are no longer plugged in, so that sticks other
+        // people plugged in earlier do not pile up in the library. Their tracks are only
+        // hidden (metadata, cues and loops are kept) and show up again, with their data, when
+        // the same stick is plugged in the next time. Skipped if Android could not be asked.
+        if (volumesKnown) {
+            const QStringList previousDirs =
+                    m_pTrackCollectionManager->internalCollection()->getRootDirStrings();
+            for (const QString& dir : previousDirs) {
+                if (dir.startsWith(QStringLiteral("/storage/")) &&
+                        !dir.startsWith(QStringLiteral("/storage/emulated")) &&
+                        !volumes.contains(dir)) {
+                    qInfo() << "Android removable volume" << dir << "is gone, hiding its tracks";
+                    m_pLibrary->requestRemoveDir(dir, LibraryRemovalType::HideTracks);
+                }
+            }
+        }
+
+        const QStringList knownDirs =
+                m_pTrackCollectionManager->internalCollection()->getRootDirStrings();
+        for (const QString& path : volumes) {
+            if (knownDirs.contains(path)) {
+                continue;
+            }
+            const auto result = m_pTrackCollectionManager->addDirectory(mixxx::FileInfo(path));
+            qInfo() << "Android removable volume" << path << "added to the library:"
+                    << (result == DirectoryDAO::AddResult::Ok ? "ok" : "not added");
+            if (result == DirectoryDAO::AddResult::Ok) {
+                musicDirAdded = true;
+            }
+        }
+    }
+#endif
+
     emit initializationProgressUpdate(60, tr("controllers"));
     // Initialize controller sub-system,
     // but do not set up controllers until the end of the application startup
