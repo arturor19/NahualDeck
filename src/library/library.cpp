@@ -668,6 +668,39 @@ bool Library::requestAddDir(const QString& dir) {
     return true;
 }
 
+int Library::syncRemovableVolumes(const QStringList& mountedVolumePaths, int* pHidden) {
+    int hidden = 0;
+    const QStringList previousDirs = m_pTrackCollectionManager->internalCollection()->getRootDirStrings();
+    for (const QString& dir : previousDirs) {
+        if (dir.startsWith(QStringLiteral("/storage/")) &&
+                !dir.startsWith(QStringLiteral("/storage/emulated")) &&
+                !mountedVolumePaths.contains(dir)) {
+            qInfo() << "Removable volume" << dir << "is gone, hiding its tracks";
+            if (requestRemoveDir(dir, LibraryRemovalType::HideTracks)) {
+                hidden++;
+            }
+        }
+    }
+    if (pHidden) {
+        *pHidden = hidden;
+    }
+
+    int added = 0;
+    const QStringList knownDirs = m_pTrackCollectionManager->internalCollection()->getRootDirStrings();
+    for (const QString& path : mountedVolumePaths) {
+        if (knownDirs.contains(path)) {
+            continue;
+        }
+        const auto result = m_pTrackCollectionManager->addDirectory(mixxx::FileInfo(path));
+        qInfo() << "Removable volume" << path << "added to the library:"
+                << (result == DirectoryDAO::AddResult::Ok ? "ok" : "not added");
+        if (result == DirectoryDAO::AddResult::Ok) {
+            added++;
+        }
+    }
+    return added;
+}
+
 bool Library::requestRemoveDir(const QString& dir, LibraryRemovalType removalType) {
     // Remove the directory from the directory list.
     DirectoryDAO::RemoveResult result =

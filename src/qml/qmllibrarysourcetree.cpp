@@ -11,6 +11,11 @@
 #include <QSet>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QStringList>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#include <QtCore/private/qandroidextras_p.h>
+#endif
 
 #include "library/dao/playlistdao.h"
 #include "library/dao/trackschema.h"
@@ -20,6 +25,7 @@
 #include "library/trackcollectionmanager.h"
 #include "library/trackset/crate/cratetablemodel.h"
 #include "library/trackset/crate/crateschema.h"
+#include "library/trackset/tracksettablemodel.h"
 #include "library/librarytablemodel.h"
 #include "moc_qmllibrarysourcetree.cpp"
 #include "qml_owned_ptr.h"
@@ -40,6 +46,107 @@ Q_INVOKABLE QmlLibraryTrackListModel* QmlLibrarySourceTree::allTracks() const {
     return make_qml_owned<QmlLibraryTrackListModel>(
             m_defaultColumns, QmlLibraryProxy::get()->trackTableModel());
 };
+
+namespace {
+/// A removable storage volume (USB stick, SD card) as Android names it.
+struct RemovableVolume {
+    QString path; // e.g. /storage/F2FD-7EBF
+    QString name; // e.g. "Kingston DataTraveler 3.0"
+};
+
+QList<RemovableVolume> removableVolumes(bool* pAnswered = nullptr) {
+    QList<RemovableVolume> volumes;
+    if (pAnswered) {
+        *pAnswered = false;
+    }
+#ifdef Q_OS_ANDROID
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject jVolumes = QJniObject::callStaticObjectMethod("org/mixxx/MixxxStorage",
+            "removableVolumes",
+            "(Landroid/content/Context;)Ljava/lang/String;",
+            context.object<jobject>());
+    if (jVolumes.isValid()) {
+        if (pAnswered) {
+            *pAnswered = true;
+        }
+        const QStringList lines = jVolumes.toString().split('\n', Qt::SkipEmptyParts);
+        for (const QString& line : lines) {
+            RemovableVolume volume;
+            volume.path = line.section('\t', 0, 0);
+            volume.name = line.section('\t', 1).trimmed();
+            if (volume.name.isEmpty()) {
+                volume.name = QStringLiteral("Memoria USB");
+            }
+            volumes.append(volume);
+        }
+    }
+#endif
+    return volumes;
+}
+
+/// The name Android gives to the volume whose root is `dirPath`, or an empty string.
+QString volumeNameForRoot(const QString& dirPath) {
+    const auto volumes = removableVolumes();
+    for (const RemovableVolume& volume : volumes) {
+        if (volume.path == dirPath) {
+            return volume.name;
+        }
+    }
+    return QString();
+}
+
+QString sqlQuote(const QString& text) {
+    QString quoted = text;
+    quoted.replace('\'', QStringLiteral("''"));
+    return QStringLiteral("'") + quoted + QStringLiteral("'");
+}
+
+/// SQL condition selecting the tracks stored under `dirPath`
+QString underDirectoryCondition(const QString& dirPath) {
+    const QString prefix = dirPath + QLatin1Char('/');
+    return QStringLiteral("substr(tl.location, 1, %1) = %2 AND l.mixxx_deleted = 0 AND "
+                          "tl.fs_deleted = 0")
+            .arg(prefix.size())
+            .arg(sqlQuote(prefix));
+}
+
+/// The tracks of one removable volume
+class DeviceTableModel final : public TrackSetTableModel {
+  public:
+    DeviceTableModel(QObject* pParent, TrackCollectionManager* pTrackCollectionManager)
+            : TrackSetTableModel(pParent, pTrackCollectionManager, "mixxx.db.model.qml_picker_device") {
+    }
+
+    void selectDirectory(const QString& dirPath) {
+        const QString tableName = QStringLiteral("qml_picker_device_%1")
+                                          .arg(qHash(dirPath), 0, 16);
+        QStringList columns;
+        columns << LIBRARYTABLE_ID
+                << "'' AS " + LIBRARYTABLE_PREVIEW
+                << LIBRARYTABLE_COVERART_DIGEST + " AS " + LIBRARYTABLE_COVERART;
+        const QString queryString =
+                QStringLiteral("CREATE TEMPORARY VIEW IF NOT EXISTS %1 AS "
+                               "SELECT l.id, '' AS %2, l.%3 AS %4 FROM " LIBRARY_TABLE
+                               " l INNER JOIN " TRACKLOCATIONS_TABLE
+                               " tl ON l.location = tl.id WHERE %5")
+                        .arg(tableName,
+                                LIBRARYTABLE_PREVIEW,
+                                LIBRARYTABLE_COVERART_DIGEST,
+                                LIBRARYTABLE_COVERART,
+                                underDirectoryCondition(dirPath));
+        FwdSqlQuery(m_database, queryString).execPrepared();
+
+        columns[0] = LIBRARYTABLE_ID;
+        columns[1] = LIBRARYTABLE_PREVIEW;
+        columns[2] = LIBRARYTABLE_COVERART;
+        setTable(tableName,
+                LIBRARYTABLE_ID,
+                columns,
+                m_pTrackCollectionManager->internalCollection()->getTrackSource());
+        setDefaultSort(fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_ARTIST), Qt::AscendingOrder);
+    }
+};
+} // namespace
 
 namespace {
 QVariantList querySets(const QString& sql) {
@@ -112,14 +219,21 @@ QVariantMap QmlLibrarySourceTree::syncPlaylistsFromFolders() const {
         }
         for (auto it = byFolder.constBegin(); it != byFolder.constEnd(); ++it) {
             const QDir dir(it.key());
-            QString name = dir.dirName();
+            QString name = volumeNameForRoot(it.key());
+            if (name.isEmpty()) {
+                name = dir.dirName();
+            }
             if (name.isEmpty()) {
                 continue;
             }
             if (nameUses.value(name) > 1) {
                 QDir parent(it.key());
                 parent.cdUp();
-                name = parent.dirName() + QStringLiteral(" / ") + name;
+                QString parentName = volumeNameForRoot(parent.path());
+                if (parentName.isEmpty()) {
+                    parentName = parent.dirName();
+                }
+                name = parentName + QStringLiteral(" / ") + name;
             }
             folders++;
             int playlistId = playlistDao.getPlaylistIdFromName(name);
@@ -152,6 +266,79 @@ QVariantMap QmlLibrarySourceTree::syncPlaylistsFromFolders() const {
     result.insert(QStringLiteral("added"), added);
     result.insert(QStringLiteral("folders"), folders);
     return result;
+}
+
+QVariantList QmlLibrarySourceTree::devices() const {
+    QVariantList result;
+    Library* pLibrary = QmlLibraryProxy::get();
+    if (!pLibrary) {
+        return result;
+    }
+    QSqlQuery query(pLibrary->trackCollectionManager()->internalCollection()->database());
+    const auto volumes = removableVolumes();
+    for (const RemovableVolume& volume : volumes) {
+        int count = 0;
+        if (query.exec(QStringLiteral("SELECT COUNT(*) FROM " LIBRARY_TABLE
+                                      " l INNER JOIN " TRACKLOCATIONS_TABLE
+                                      " tl ON l.location = tl.id WHERE ") +
+                    underDirectoryCondition(volume.path)) &&
+                query.next()) {
+            count = query.value(0).toInt();
+        }
+        QVariantMap entry;
+        entry.insert(QStringLiteral("path"), volume.path);
+        entry.insert(QStringLiteral("name"), volume.name);
+        entry.insert(QStringLiteral("count"), count);
+        result.append(entry);
+    }
+    return result;
+}
+
+QVariantMap QmlLibrarySourceTree::syncDevices() const {
+    QVariantMap result;
+    int added = 0;
+    int hidden = 0;
+    Library* pLibrary = QmlLibraryProxy::get();
+    bool answered = false;
+    const auto volumes = removableVolumes(&answered);
+    if (pLibrary && answered) {
+        QStringList paths;
+        for (const RemovableVolume& volume : volumes) {
+            paths.append(volume.path);
+        }
+        added = pLibrary->syncRemovableVolumes(paths, &hidden);
+        if (added > 0 && !pLibrary->trackCollectionManager()->isLibraryScanActive()) {
+            pLibrary->trackCollectionManager()->startLibraryAutoScan();
+        }
+    }
+    result.insert(QStringLiteral("added"), added);
+    result.insert(QStringLiteral("hidden"), hidden);
+    return result;
+}
+
+QVariantMap QmlLibrarySourceTree::cleanMissing() const {
+    QVariantMap result = syncDevices();
+    bool scanning = false;
+    Library* pLibrary = QmlLibraryProxy::get();
+    if (pLibrary && !pLibrary->trackCollectionManager()->isLibraryScanActive()) {
+        pLibrary->trackCollectionManager()->startLibraryAutoScan();
+        scanning = true;
+    }
+    result.insert(QStringLiteral("scanning"), scanning);
+    return result;
+}
+
+QmlLibraryTrackListModel* QmlLibrarySourceTree::deviceTracks(const QString& path) const {
+    Library* pLibrary = QmlLibraryProxy::get();
+    if (!pLibrary) {
+        return nullptr;
+    }
+    auto* pSource = new DeviceTableModel(nullptr, pLibrary->trackCollectionManager());
+    pSource->selectDirectory(path);
+    QmlLibraryTrackListModel* pList =
+            make_qml_owned<QmlLibraryTrackListModel>(m_defaultColumns, pSource).get();
+    pSource->setParent(pList);
+    return pList;
 }
 
 QmlLibraryTrackListModel* QmlLibrarySourceTree::playlistTracks(int playlistId) const {

@@ -49,6 +49,16 @@ class QmlLibrarySourceTree : public QQuickItem {
     /// Creates (or completes) one playlist per folder that has tracks in the
     /// library, named after the folder. Returns {created, updated, added, folders}.
     Q_INVOKABLE QVariantMap syncPlaylistsFromFolders() const;
+    /// Mounted removable volumes (USB stick, SD card) as [{path, name, count}], named as Android
+    /// names them, and the tracks stored under one of them.
+    Q_INVOKABLE QVariantList devices() const;
+    /// Adds the removable volumes that were just plugged in to the library (and scans them) and
+    /// hides the tracks of the ones that were unplugged. Returns {added, hidden}.
+    Q_INVOKABLE QVariantMap syncDevices() const;
+    /// syncDevices() plus a library scan, which also flags the files that no longer exist
+    /// (they disappear from the library views). Returns {added, hidden, scanning}.
+    Q_INVOKABLE QVariantMap cleanMissing() const;
+    Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* deviceTracks(const QString& path) const;
     Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* playlistTracks(int playlistId) const;
     Q_INVOKABLE mixxx::qml::QmlLibraryTrackListModel* crateTracks(int crateId) const;
 

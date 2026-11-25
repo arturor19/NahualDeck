@@ -9,7 +9,8 @@ import java.io.File;
 /** Lists the removable storage volumes (USB sticks, SD cards) that are currently mounted. */
 public class MixxxStorage {
     /**
-     * @return the root path of every mounted removable volume, one per line (empty if none).
+     * @return one line per mounted removable volume, "root path<TAB>name shown to the user"
+     *         (for example "/storage/F2FD-7EBF<TAB>Kingston DataTraveler 3.0"); empty if none.
      *         An app cannot list /storage itself, so Android has to be asked.
      */
     public static String removableVolumes(Context context) {
@@ -25,7 +26,14 @@ public class MixxxStorage {
                 }
                 File dir = volume.getDirectory();
                 if (dir != null) {
-                    out.append(dir.getAbsolutePath()).append('\n');
+                    String name = volume.getDescription(context);
+                    if (name == null) {
+                        name = "";
+                    }
+                    out.append(dir.getAbsolutePath())
+                            .append('\t')
+                            .append(name.replace('\t', ' ').replace('\n', ' '))
+                            .append('\n');
                 }
             }
         } catch (Exception e) {

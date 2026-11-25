@@ -66,15 +66,28 @@ Item {
         sourcesModel.append({
             "grp": qsTr("BIBLIOTECA"),
             "kind": "all",
+            "path": "",
             "srcId": -1,
             "name": qsTr("Toda la biblioteca"),
             "total": -1
         });
+        const devices = pickerTree.devices();
+        for (let d = 0; d < devices.length; d++) {
+            sourcesModel.append({
+                "grp": qsTr("MEMORIAS"),
+                "kind": "device",
+                "srcId": d,
+                "name": devices[d].name,
+                "path": devices[d].path,
+                "total": devices[d].count
+            });
+        }
         const playlists = pickerTree.playlists();
         for (let i = 0; i < playlists.length; i++) {
             sourcesModel.append({
                 "grp": qsTr("PLAYLISTS"),
                 "kind": "playlist",
+            "path": "",
                 "srcId": playlists[i].id,
                 "name": playlists[i].name,
                 "total": playlists[i].count
@@ -85,6 +98,7 @@ Item {
             sourcesModel.append({
                 "grp": qsTr("CRATES"),
                 "kind": "crate",
+            "path": "",
                 "srcId": crates[j].id,
                 "name": crates[j].name,
                 "total": crates[j].count
@@ -93,10 +107,37 @@ Item {
         sourcesModel.append({
             "grp": qsTr("HERRAMIENTAS"),
             "kind": "action",
+            "path": "",
             "srcId": -2,
             "name": qsTr("Crear playlists desde las carpetas"),
             "total": -1
         });
+        sourcesModel.append({
+            "grp": qsTr("HERRAMIENTAS"),
+            "kind": "action",
+            "path": "",
+            "srcId": -3,
+            "name": qsTr("Actualizar memorias y limpiar lo que ya no está"),
+            "total": -1
+        });
+    }
+    // Swapped sticks: add the ones just plugged in, hide the tracks of the unplugged ones and
+    // rescan so that files that no longer exist disappear from the lists
+    function cleanMissing() {
+        const r = pickerTree.cleanMissing();
+        const keepRow = root.sourceRow;
+        refreshSources();
+        root.sourceRow = Math.min(keepRow, sourcesModel.count - 1);
+        const parts = [];
+        if (r.added > 0)
+            parts.push(qsTr("%1 memoria(s) nueva(s)").arg(r.added));
+        if (r.hidden > 0)
+            parts.push(qsTr("%1 memoria(s) quitada(s)").arg(r.hidden));
+        let text = parts.length > 0 ? qsTr("✔ ") + parts.join(", ") : qsTr("✔ Memorias al día");
+        if (r.scanning)
+            text += qsTr(" · buscando archivos que ya no están…");
+        bannerHideTimer.interval = 5000;
+        showBanner(text, r.scanning);
     }
     function createPlaylistsFromFolders() {
         const r = pickerTree.syncPlaylistsFromFolders();
@@ -114,6 +155,8 @@ Item {
         showBanner(text, true);
     }
     function showSources() {
+        // sticks plugged in or removed since the last time are picked up here
+        pickerTree.syncDevices();
         refreshSources();
         let row = 0;
         for (let i = 0; i < sourcesModel.count; i++) {
@@ -132,7 +175,10 @@ Item {
             return;
         const e = sourcesModel.get(row);
         if (e.kind === "action") {
-            createPlaylistsFromFolders();
+            if (e.srcId === -3)
+                cleanMissing();
+            else
+                createPlaylistsFromFolders();
             return;
         }
         // clear the search of the source we leave (a new source starts unfiltered)
@@ -140,7 +186,7 @@ Item {
         root.sourceKind = e.kind;
         root.sourceId = e.srcId;
         root.sourceName = e.name;
-        root.tracks = e.kind === "playlist" ? pickerTree.playlistTracks(e.srcId) : e.kind === "crate" ? pickerTree.crateTracks(e.srcId) : pickerTree.allTracks();
+        root.tracks = e.kind === "device" ? pickerTree.deviceTracks(e.path) : e.kind === "playlist" ? pickerTree.playlistTracks(e.srcId) : e.kind === "crate" ? pickerTree.crateTracks(e.srcId) : pickerTree.allTracks();
         root.currentRow = -1;
         root.page = "tracks";
         openTimer.restart();

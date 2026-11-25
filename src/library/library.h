@@ -112,6 +112,13 @@ class Library: public QObject {
 
     bool requestAddDir(const QString& directory);
     bool requestRemoveDir(const QString& directory, LibraryRemovalType removalType);
+
+    /// Android: makes the library directories match the removable volumes (USB stick, SD card)
+    /// that are mounted right now. Volumes that are not in the library yet are added; the ones
+    /// that were plugged in before but are gone are removed from the directory list and their
+    /// tracks hidden (metadata, cues and loops are kept, and come back with the stick).
+    /// Returns the number of added volumes; `pHidden` receives the number of gone ones.
+    int syncRemovableVolumes(const QStringList& mountedVolumePaths, int* pHidden = nullptr);
     bool requestRelocateDir(const QString& previousDirectory, const QString& newDirectory);
 
 #ifdef __ENGINEPRIME__
