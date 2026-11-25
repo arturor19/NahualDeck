@@ -6,6 +6,7 @@
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
 
@@ -18,6 +19,7 @@
 #include "util/dnd.h"
 #include "util/valuetransformer.h"
 #include "widget/controlwidgetconnection.h"
+#include "widget/firstloopcuerequest.h"
 #include "widget/wbasewidget.h"
 
 namespace {
@@ -205,6 +207,19 @@ void WHotcueButton::mousePressEvent(QMouseEvent* pEvent) {
             pCueMenuPopup->setTrackCueGroup(pTrack, pHotCue, m_group);
             // use the bottom left corner as starting point for popup
             pCueMenuPopup->popup(mapToGlobal(QPoint(0, height())));
+        } else {
+            // Empty hotcue: offer to put a loop at the first or the second good section
+            QMenu menu(this);
+            for (const bool second : {false, true}) {
+                QMenu* pSub = menu.addMenu(second ? tr("Loop cue: second good section")
+                                                  : tr("Loop cue: first good section"));
+                for (const int beats : {4, 8, 16}) {
+                    pSub->addAction(tr("%1 beats").arg(beats), this, [this, beats, second]() {
+                        firstloopcue::request(m_group, m_hotcue, beats, this, second);
+                    });
+                }
+            }
+            menu.exec(mapToGlobal(QPoint(0, height())));
         }
         return;
     }

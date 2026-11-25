@@ -12,6 +12,7 @@
 #include "util/parented_ptr.h"
 
 class ControlProxy;
+class QComboBox;
 class ControlObject;
 class QWidget;
 
@@ -97,6 +98,9 @@ class DlgPrefDeck : public DlgPreferencePage, public Ui::DlgPrefDeckDlg  {
     CueMode m_cueMode;
 
     bool m_bSetIntroStartAtMainCue;
+    QComboBox* m_pAutoLoopCueSlot;
+    QComboBox* m_pAutoLoopCueBeats;
+    QComboBox* m_pAutoLoopCueSection;
     bool m_bCloneDeckOnLoadDoubleTap;
 
     int m_iRateRangePercent;

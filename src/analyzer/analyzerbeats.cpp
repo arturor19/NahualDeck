@@ -36,6 +36,7 @@ AnalyzerBeats::AnalyzerBeats(UserSettingsPointer pConfig, bool enforceBpmDetecti
           m_bPreferencesReanalyzeImported(false),
           m_bPreferencesFixedTempo(true),
           m_bPreferencesFastAnalysis(false),
+          m_phaseRefinerActive(false),
           m_maxFramesToProcess(0),
           m_currentFrame(0) {
 }
@@ -116,6 +117,13 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
         if (m_pPlugin) {
             if (m_pPlugin->initialize(m_sampleRate)) {
                 qDebug() << "Beat calculation started with plugin" << m_pluginId;
+                // Optional phase refinement of the grid with the kick onsets.
+                // Disable with the environment variable MIXXX_BEAT_PHASE=off
+                m_phaseRefinerActive = m_pPlugin->supportsBeatTracking() &&
+                        qEnvironmentVariable("MIXXX_BEAT_PHASE") != QStringLiteral("off");
+                if (m_phaseRefinerActive) {
+                    m_phaseRefiner.initialize(m_sampleRate);
+                }
             } else {
                 qDebug() << "Beat calculation will not start.";
                 m_pPlugin.reset();
@@ -236,6 +244,9 @@ bool AnalyzerBeats::processSamples(const CSAMPLE* pIn, SINT count) {
         return true; // silently ignore all remaining samples
     }
 
+    if (m_phaseRefinerActive) {
+        m_phaseRefiner.processStereo(pBeatInput, numFrames);
+    }
     bool ret = m_pPlugin->processSamples(pBeatInput, count);
     if (pDrumChannel) {
         SampleUtil::free(pDrumChannel);
@@ -244,6 +255,7 @@ bool AnalyzerBeats::processSamples(const CSAMPLE* pIn, SINT count) {
 }
 
 void AnalyzerBeats::cleanup() {
+    m_phaseRefinerActive = false;
     m_pPlugin.reset();
 }
 
@@ -275,6 +287,11 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
                                               pTrack->getDuration() *
                                               pBeats->getSampleRate()})
                             : mixxx::Bpm());
+        if (m_phaseRefinerActive && pBeats) {
+            pBeats = m_phaseRefiner.refine(pBeats,
+                    std::min(m_currentFrame, m_maxFramesToProcess),
+                    pBeats->getSubVersion());
+        }
     } else {
         mixxx::Bpm bpm = m_pPlugin->getBpm();
         qDebug() << "AnalyzerBeats plugin detected constant BPM: " << bpm;

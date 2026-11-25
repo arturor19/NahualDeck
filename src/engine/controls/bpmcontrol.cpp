@@ -1,5 +1,8 @@
 #include "engine/controls/bpmcontrol.h"
 
+#include <QPointer>
+#include <QThreadPool>
+
 #include "control/controlencoder.h"
 #include "control/controllinpotmeter.h"
 #include "control/controlproxy.h"
@@ -9,6 +12,7 @@
 #include "moc_bpmcontrol.cpp"
 #include "track/beatutils.h"
 #include "track/track.h"
+#include "waveform/waveform.h"
 #include "util/duration.h"
 #include "util/logger.h"
 #include "util/math.h"
@@ -272,6 +276,88 @@ BpmControl::BpmControl(const QString& group,
     m_pBpmLock->connectValueChangeRequest(
             this,
             &BpmControl::slotToggleBpmLock,
+            Qt::DirectConnection);
+
+    m_pBarOffset = std::make_unique<ControlObject>(
+            ConfigKey(group, "beats_bar_offset"));
+    m_pBarShiftEarlier = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_bar_shift_earlier"));
+    connect(m_pBarShiftEarlier.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotBarShiftEarlier,
+            Qt::DirectConnection);
+    m_pBarShiftLater = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_bar_shift_later"));
+    connect(m_pBarShiftLater.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotBarShiftLater,
+            Qt::DirectConnection);
+
+    m_pBarSetHere = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_bar_set_here"));
+    connect(m_pBarSetHere.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotBarSetHere,
+            Qt::DirectConnection);
+
+    m_pTranslateHalfEarlier = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_translate_half_earlier"));
+    connect(m_pTranslateHalfEarlier.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotTranslateHalfBeatEarlier,
+            Qt::DirectConnection);
+    m_pTranslateHalfLater = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_translate_half_later"));
+    connect(m_pTranslateHalfLater.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotTranslateHalfBeatLater,
+            Qt::DirectConnection);
+    // Cue loop at a good section of the track: steady_loop_cue_slot is the hotcue index
+    // (0 based), the *_set_N buttons create a loop of N beats there and
+    // steady_loop_cue_status tells the result (see SteadyLoopStatus)
+    m_pSteadyLoopSlot = std::make_unique<ControlObject>(ConfigKey(group, "steady_loop_cue_slot"));
+    m_pSteadyLoopStatus = std::make_unique<ControlObject>(ConfigKey(group, "steady_loop_cue_status"));
+    // steady_loop_cue_set_N creates a loop of N beats at the first good section,
+    // steady_loop_cue_set_N_second at the second one
+    for (const int section : {1, 2}) {
+        for (const int beats : {16, 8, 4}) {
+            const QString name = section == 1
+                    ? QStringLiteral("steady_loop_cue_set_%1").arg(beats)
+                    : QStringLiteral("steady_loop_cue_set_%1_second").arg(beats);
+            auto pButton = std::make_unique<ControlPushButton>(ConfigKey(group, name));
+            connect(pButton.get(),
+                    &ControlObject::valueChanged,
+                    this,
+                    [this, beats, section](double v) { slotSteadyLoopCue(beats, section, v); },
+                    Qt::DirectConnection);
+            m_steadyLoopButtons.push_back(std::move(pButton));
+        }
+    }
+    m_pBeatsFitToDetected = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_fit_to_detected"));
+    connect(m_pBeatsFitToDetected.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotBeatsFitToDetected,
+            Qt::DirectConnection);
+    m_pReanalyzePrepare = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_reanalyze_prepare"));
+    connect(m_pReanalyzePrepare.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotReanalyzePrepare,
+            Qt::DirectConnection);
+    m_pBeatsFitPhaseToDetected = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "beats_fit_phase_to_detected"));
+    connect(m_pBeatsFitPhaseToDetected.get(),
+            &ControlObject::valueChanged,
+            this,
+            &BpmControl::slotBeatsFitPhaseToDetected,
             Qt::DirectConnection);
 
     m_pBeatsUndo = std::make_unique<ControlPushButton>(
@@ -1175,7 +1261,613 @@ void BpmControl::trackLoaded(TrackPointer pNewTrack) {
     if (pNewTrack) {
         pBeats = pNewTrack->getBeats();
     }
+    m_pBarOffset->set(0);
     trackBeatsUpdated(pBeats);
+
+    // A bar line position set by the user for this track wins. Otherwise detect
+    // it. If the waveform is not ready yet (new track being analyzed), try again later.
+    QObject::disconnect(m_barOffsetWaveformConnection);
+    if (!pNewTrack) {
+        return;
+    }
+    const bool barOffsetSaved = restoreBarOffset(pNewTrack);
+    const bool wantsAutoLoopCue =
+            getConfig()->getValue(ConfigKey(QStringLiteral("[Controls]"),
+                                          QStringLiteral("AutoLoopCueSlot")),
+                    0) > 0;
+    if (barOffsetSaved && !wantsAutoLoopCue) {
+        return;
+    }
+    // Returns false while the waveform is not complete
+    const auto prepare = [this, pNewTrack, barOffsetSaved]() {
+        ConstWaveformPointer pWaveform = pNewTrack->getWaveform();
+        if (!pWaveform || pWaveform->getDataSize() < 32 ||
+                pWaveform->getCompletion() < pWaveform->getDataSize()) {
+            return false;
+        }
+        if (!barOffsetSaved) {
+            autoSetBarOffset(pNewTrack);
+        }
+        autoCreateLoopCue(pNewTrack);
+        return true;
+    };
+    if (!prepare()) {
+        m_barOffsetWaveformConnection = connect(pNewTrack.get(),
+                &Track::waveformUpdated,
+                this,
+                [this, pNewTrack, prepare]() {
+                    if (getEngineBuffer()->getLoadedTrack() != pNewTrack) {
+                        return;
+                    }
+                    if (prepare()) {
+                        QObject::disconnect(m_barOffsetWaveformConnection);
+                    }
+                });
+    }
+}
+
+namespace {
+ConfigKey barOffsetConfigKey(const TrackPointer& pTrack) {
+    return ConfigKey(QStringLiteral("[BarOffset]"), pTrack->getId().toString());
+}
+} // namespace
+
+// Prepares a full re-analysis of the loaded track: forgets the bar line saved for
+// it and drops the current grid (it stays in the undo stack) so the analyzer
+// really runs again. When the new grid arrives, the bar line and the cue loops
+// are detected again as for a freshly loaded track. The analysis itself is
+// queued by the caller (UI).
+void BpmControl::slotReanalyzePrepare(double v) {
+    if (v <= 0) {
+        return;
+    }
+    const TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
+    if (!pTrack || !pTrack->getId().isValid()) {
+        return;
+    }
+    if (pTrack->isBpmLocked()) {
+        kLogger.warning() << "reanalyze: the BPM of this track is locked";
+        return;
+    }
+    getConfig()->remove(barOffsetConfigKey(pTrack));
+    getConfig()->save();
+
+    QObject::disconnect(m_reanalyzeConnection);
+    m_reanalyzeConnection = connect(pTrack.get(),
+            &Track::beatsUpdated,
+            this,
+            [this, pTrack]() {
+                if (getEngineBuffer()->getLoadedTrack() != pTrack || !pTrack->getBeats()) {
+                    return; // the grid was just dropped, wait for the new one
+                }
+                QObject::disconnect(m_reanalyzeConnection);
+                kLogger.info() << "reanalyze: new grid received, detecting the bar line again";
+                // The detection reads the whole waveform: keep it off the UI thread.
+                QPointer<BpmControl> self(this);
+                QThreadPool::globalInstance()->start([self, pTrack]() {
+                    if (!self) {
+                        return;
+                    }
+                    self->trackLoaded(pTrack);
+                    // Make sure the BPM shown follows the new grid
+                    self->updateLocalBpm();
+                    self->slotUpdateEngineBpm(self->m_pRateRatio->get());
+                    const mixxx::BeatsPointer pNewBeats = pTrack->getBeats();
+                    kLogger.info() << "reanalyze: done, bpm"
+                                   << (pNewBeats ? pNewBeats
+                                                           ->getBpmInRange(mixxx::audio::kStartFramePos,
+                                                                   mixxx::audio::FramePos{
+                                                                           pTrack->getDuration() *
+                                                                           pNewBeats->getSampleRate()})
+                                                           .value()
+                                                 : 0.0);
+                });
+            });
+    pTrack->trySetBeats(mixxx::BeatsPointer());
+}
+
+// Remembers the bar line of the loaded track. The position of a bar start beat
+// is stored (not just 0..3), together with the grid it belonged to, so the bar
+// follows the beat even if the grid is moved later (for instance by a new analysis).
+void BpmControl::saveBarOffset() {
+    const TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
+    if (!pTrack || !pTrack->getId().isValid()) {
+        return;
+    }
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    if (!pBeats) {
+        return;
+    }
+    const int offset = (static_cast<int>(std::lround(m_pBarOffset->get())) % 4 + 4) % 4;
+    const auto firstMarker = pBeats->cfirstmarker();
+    auto it = firstMarker;
+    for (int guard = 0; guard < 100000; ++guard, ++it) {
+        const double pos = (*it).value();
+        if (pos >= 0 && (((it - firstMarker) % 4) + 4) % 4 == offset) {
+            const double bpm = pBeats->getBpmAroundPosition(*it, 1).value();
+            getConfig()->setValue(barOffsetConfigKey(pTrack),
+                    QStringLiteral("%1|%2|%3")
+                            .arg(pos, 0, 'f', 1)
+                            .arg(firstMarker->value(), 0, 'f', 1)
+                            .arg(bpm, 0, 'f', 3));
+            // Write the file now: Mixxx only does it on exit, and a crash or a
+            // forced close would lose the adjustment.
+            getConfig()->save();
+            kLogger.info() << "bar offset saved for track" << pTrack->getId().toString()
+                           << "offset" << offset;
+            return;
+        }
+    }
+}
+
+// Applies the bar line the user set for this track. Returns false if there is none.
+bool BpmControl::restoreBarOffset(const TrackPointer& pTrack) {
+    if (!pTrack->getId().isValid()) {
+        return false;
+    }
+    const QString stored = getConfig()->getValue(barOffsetConfigKey(pTrack), QString());
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    if (stored.isEmpty() || !pBeats) {
+        return false;
+    }
+    const QStringList parts = stored.split(QLatin1Char('|'));
+    bool ok = false;
+    const double savedPos = parts.value(0).toDouble(&ok);
+    if (!ok) {
+        return false;
+    }
+    double target = savedPos;
+    // If the grid has the same tempo but was moved, move the saved beat with it
+    // (the same beat of the grid keeps being the start of the bar). Otherwise,
+    // fall back to the beat closest to the saved position.
+    if (parts.size() == 3) {
+        const double savedFirst = parts.value(1).toDouble();
+        const double savedBpm = parts.value(2).toDouble();
+        const double bpm = pBeats->getBpmAroundPosition(mixxx::audio::FramePos(savedPos), 1).value();
+        if (savedBpm > 0 && std::abs(bpm - savedBpm) < 0.01) {
+            const double period = 60.0 * pTrack->getSampleRate() / bpm;
+            double shift = std::fmod((*pBeats->cfirstmarker()).value() - savedFirst, period);
+            if (shift > period / 2) {
+                shift -= period;
+            } else if (shift < -period / 2) {
+                shift += period;
+            }
+            target = savedPos + shift;
+        }
+    }
+    const auto position = mixxx::audio::FramePos(target);
+    auto next = pBeats->iteratorFrom(position);
+    auto prev = next - 1;
+    const auto closest = (*next - position) < (position - *prev) ? next : prev;
+    const int beatIndex = closest - pBeats->cfirstmarker();
+    m_pBarOffset->set(((beatIndex % 4) + 4) % 4);
+    kLogger.info() << "bar offset restored from the saved position: offset" << m_pBarOffset->get();
+    return true;
+}
+
+namespace {
+// Energy of every beat of the track from the waveform (low band and all bands)
+struct BeatEnergies {
+    bool ready = false;
+    int firstIndex = -1;                      // index, relative to the first marker, of the first beat at 0 or later
+    std::vector<std::vector<float>> energies; // [0] low band, [1] all bands
+    std::vector<double> positions;            // start frame of every beat
+    std::vector<std::vector<float>> features; // sound of every beat: low, mid and high band x 4 sixteenths
+    std::vector<float> envelope;              // whole signal, one value per visual sample
+    double framesPerSample = 0.0;             // frames of audio per envelope value
+};
+
+BeatEnergies computeBeatEnergies(const TrackPointer& pTrack) {
+    BeatEnergies result;
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    ConstWaveformPointer pWaveform = pTrack->getWaveform();
+    if (!pBeats || !pWaveform || pWaveform->getDataSize() < 32 ||
+            pWaveform->getCompletion() < pWaveform->getDataSize() ||
+            pWaveform->getAudioVisualRatio() <= 0) {
+        return result;
+    }
+    result.ready = true;
+    result.energies.resize(2);
+    const double ratio = pWaveform->getAudioVisualRatio(); // frames per visual sample
+    const int totalVisual = pWaveform->getDataSize() / 2;  // interleaved stereo
+    const double totalFrames = totalVisual * ratio;
+    result.framesPerSample = ratio;
+    result.envelope.resize(totalVisual);
+    for (int i = 0; i < totalVisual; ++i) {
+        result.envelope[i] = static_cast<float>(
+                std::max(pWaveform->getAll(2 * i), pWaveform->getAll(2 * i + 1)));
+    }
+
+    const auto firstMarker = pBeats->cfirstmarker();
+    auto it = firstMarker;
+    constexpr int kMaxBeats = 20000;
+    for (int guard = 0; guard < kMaxBeats; ++guard, ++it) {
+        const double pos = (*it).value();
+        if (pos >= totalFrames) {
+            break;
+        }
+        if (pos < 0) {
+            continue;
+        }
+        if (result.firstIndex < 0) {
+            result.firstIndex = it - firstMarker;
+        }
+        // Mean energy of the first half of the beat
+        const double length = ((*(it + 1)).value() - pos) * 0.5;
+        const int from = static_cast<int>(pos / ratio);
+        const int to = std::min(totalVisual, from + std::max(1, static_cast<int>(length / ratio)));
+        double sumLow = 0;
+        double sumAll = 0;
+        for (int i = from; i < to; ++i) {
+            sumLow += pWaveform->getLow(2 * i) + pWaveform->getLow(2 * i + 1);
+            sumAll += pWaveform->getAll(2 * i) + pWaveform->getAll(2 * i + 1);
+        }
+        const double count = std::max(1, 2 * (to - from));
+        result.energies[0].push_back(static_cast<float>(sumLow / count));
+        result.energies[1].push_back(static_cast<float>(sumAll / count));
+        result.positions.push_back(pos);
+
+        // The sound of the beat: mean of the low, mid and high band of each
+        // sixteenth (4 per beat), to compare how much two beats sound alike
+        const double beatLength = (*(it + 1)).value() - pos;
+        std::vector<float> feature;
+        feature.reserve(12);
+        for (int band = 0; band < 3; ++band) {
+            for (int sixteenth = 0; sixteenth < 4; ++sixteenth) {
+                const int a = static_cast<int>((pos + beatLength * sixteenth / 4.0) / ratio);
+                const int e = std::min(totalVisual,
+                        std::max(a + 1, static_cast<int>((pos + beatLength * (sixteenth + 1) / 4.0) / ratio)));
+                double sum = 0;
+                for (int i = a; i < e; ++i) {
+                    const auto channel = [&](int idx) {
+                        return band == 0 ? pWaveform->getLow(idx)
+                                         : (band == 1 ? pWaveform->getMid(idx) : pWaveform->getHigh(idx));
+                    };
+                    sum += std::max(channel(2 * i), channel(2 * i + 1));
+                }
+                feature.push_back(static_cast<float>(sum / std::max(1, e - a)));
+            }
+        }
+        result.features.push_back(std::move(feature));
+    }
+    // Every band counts the same: divide by its own 90th percentile
+    for (int band = 0; band < 3 && !result.features.empty(); ++band) {
+        std::vector<float> values;
+        for (const auto& feature : result.features) {
+            for (int s = 0; s < 4; ++s) {
+                values.push_back(feature[band * 4 + s]);
+            }
+        }
+        std::sort(values.begin(), values.end());
+        const float p90 = std::max(values[static_cast<size_t>(0.9 * (values.size() - 1))], 1e-6f);
+        for (auto& feature : result.features) {
+            for (int s = 0; s < 4; ++s) {
+                feature[band * 4 + s] /= p90;
+            }
+        }
+    }
+    return result;
+}
+
+// Values of steady_loop_cue_status
+enum SteadyLoopStatus {
+    kLoopIdle = 0,
+    kLoopFound = 1,
+    kLoopNotFound = 2,
+    kLoopWaveformNotReady = 3,
+    kLoopNoBeats = 4,
+    kLoopSlotOccupied = 5,
+};
+} // namespace
+
+// Detects which beat starts a bar from the changes in energy of the waveform
+// (low band and all bands) and makes it the red bar line. Returns false if the
+// waveform is not complete yet. The beatgrid is left untouched.
+bool BpmControl::autoSetBarOffset(const TrackPointer& pTrack) {
+    const BeatEnergies be = computeBeatEnergies(pTrack);
+    if (!be.ready) {
+        return false;
+    }
+    // The low band (kick, bass drop) is more reliable than the whole signal,
+    // which also contains risers and snare rolls before a drop.
+    const auto residue = BeatUtils::findBarPhase(be.energies, {2.0, 1.0});
+    if (!residue || be.firstIndex < 0) {
+        kLogger.info() << "bar offset: no clear bar phase, keeping the default";
+        return true;
+    }
+    const int offset = (((be.firstIndex + *residue) % 4) + 4) % 4;
+    m_pBarOffset->set(offset);
+    kLogger.info() << "bar offset set from section changes: offset" << offset;
+    return true;
+}
+
+// Puts a saved loop of `loopBeats` beats at the first (section 1) or second
+// (section 2) good section of the track: one that starts on a bar, has a steady
+// rhythm, repeats in the next 16 beats and does not end in a fill.
+// Returns a FirstLoopStatus.
+int BpmControl::createSteadyLoopCue(const TrackPointer& pTrack,
+        int hotcueIndex,
+        int loopBeats,
+        bool overwrite,
+        int section) {
+    if (!pTrack->getBeats()) {
+        return kLoopNoBeats;
+    }
+    const BeatEnergies be = computeBeatEnergies(pTrack);
+    if (!be.ready) {
+        return kLoopWaveformNotReady;
+    }
+    if (be.firstIndex < 0) {
+        return kLoopNotFound;
+    }
+    // The loop starts on a bar start: the same beats the red bar line marks
+    const int barOffset = static_cast<int>(std::lround(m_pBarOffset->get()));
+    const int residue = (((barOffset - be.firstIndex) % 4) + 4) % 4;
+    constexpr int kSteadyBeats = 16;
+    // A good section starts on a bar, has a steady rhythm, repeats in the 16 beats
+    // that follow (so the loop sounds the same every time) and does not end in a
+    // fill. minLowLevel (0..255 of the waveform): a flat quiet track has no rhythm.
+    // The start is always looked for with 16 beats, so that the 4 and 8 beat
+    // loops start at the same place.
+    // Note: BeatUtils::seamJump can rank sections by how much the high band jumps at the
+    // loop point, but the waveform measures the highs too roughly (tested against the
+    // real audio it picks worse as often as better), so it is not used for now.
+    const auto start = BeatUtils::findRepeatingLoopStart(
+            be.energies[0], be.energies[1], be.features, residue, section, 30.0f);
+    if (!start || *start + loopBeats >= static_cast<int>(be.positions.size())) {
+        return kLoopNotFound;
+    }
+
+    // The real hits can be a few milliseconds off the grid. A loop placed on the
+    // grid would then leak the start of the next hit at its end. Measure where the
+    // hits of these 16 beats really are and move both loop points that much.
+    double shift = 0.0;
+    const double period = be.positions[*start + 1] - be.positions[*start];
+    const std::vector<double> loopBeatFrames(be.positions.begin() + *start,
+            be.positions.begin() + *start + kSteadyBeats);
+    const auto offset = BeatUtils::medianOnsetOffset(be.envelope,
+            be.framesPerSample,
+            loopBeatFrames,
+            0.2 * period,
+            0.006 * pTrack->getSampleRate());
+    if (offset && std::abs(*offset) >= 0.004 * pTrack->getSampleRate()) {
+        shift = *offset;
+    }
+
+    for (const CuePointer& pCue : pTrack->getCuePoints()) {
+        if (pCue->getHotCue() == hotcueIndex) {
+            if (!overwrite) {
+                return kLoopSlotOccupied;
+            }
+            pTrack->removeCue(pCue);
+            break;
+        }
+    }
+    const CuePointer pLoop = pTrack->createAndAddCue(mixxx::CueType::Loop,
+            hotcueIndex,
+            mixxx::audio::FramePos(be.positions[*start] + shift),
+            mixxx::audio::FramePos(be.positions[*start + loopBeats] + shift));
+    if (!pLoop) {
+        return kLoopNotFound;
+    }
+    pLoop->setLabel(section > 1 ? QStringLiteral("Loop %1 (2nd)").arg(loopBeats)
+                                : QStringLiteral("Loop %1").arg(loopBeats));
+    kLogger.info() << "cue loop of" << loopBeats << "beats set in hotcue" << (hotcueIndex + 1)
+                   << "at" << be.positions[*start] / pTrack->getSampleRate() << "s"
+                   << (section > 1 ? "(second section), moved by" : "(first section), moved by")
+                   << shift * 1000.0 / pTrack->getSampleRate() << "ms to the real hits";
+    return kLoopFound;
+}
+
+// Manual request (right click on a hotcue): replaces the cue of that slot
+void BpmControl::slotSteadyLoopCue(int loopBeats, int section, double value) {
+    if (value <= 0) {
+        return;
+    }
+    const TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
+    if (!pTrack) {
+        m_pSteadyLoopStatus->set(kLoopNoBeats);
+        return;
+    }
+    const int hotcueIndex = static_cast<int>(std::lround(m_pSteadyLoopSlot->get()));
+    m_pSteadyLoopStatus->set(createSteadyLoopCue(pTrack, hotcueIndex, loopBeats, true, section));
+}
+
+// At track load: fills the hotcue chosen in the preferences, only if it is empty
+void BpmControl::autoCreateLoopCue(const TrackPointer& pTrack) {
+    const int slot = getConfig()->getValue(
+            ConfigKey(QStringLiteral("[Controls]"), QStringLiteral("AutoLoopCueSlot")), 0);
+    if (slot <= 0) {
+        return;
+    }
+    // 4 beats by default: short loops have the least jump of high frequencies at the loop point
+    int beats = getConfig()->getValue(
+            ConfigKey(QStringLiteral("[Controls]"), QStringLiteral("AutoLoopCueBeats")), 4);
+    if (beats != 4 && beats != 8 && beats != 16) {
+        beats = 4;
+    }
+    const int section = getConfig()->getValue(
+                                ConfigKey(QStringLiteral("[Controls]"), QStringLiteral("AutoLoopCueSection")),
+                                1) >= 2
+            ? 2
+            : 1;
+    const int status = createSteadyLoopCue(pTrack, slot - 1, beats, false, section);
+    m_pSteadyLoopStatus->set(status);
+    if (status == kLoopNotFound) {
+        kLogger.info() << "no good section of 16 beats found for the auto cue loop";
+    } else if (status == kLoopSlotOccupied) {
+        kLogger.info() << "hotcue" << slot << "is not empty, auto cue loop not set";
+    }
+}
+
+// Makes the beat closest to the current play position the start of a bar,
+// like "set downbeat" in other DJ software. The beatgrid is left untouched.
+void BpmControl::slotBarSetHere(double v) {
+    if (v <= 0) {
+        return;
+    }
+    mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::audio::FramePos position = frameInfo().currentPosition;
+    if (!pBeats || !position.isValid()) {
+        return;
+    }
+    auto next = pBeats->iteratorFrom(position);
+    auto prev = next - 1;
+    const auto closest = (*next - position) < (position - *prev) ? next : prev;
+    const int beatIndex = closest - pBeats->cfirstmarker();
+    m_pBarOffset->set(((beatIndex % 4) + 4) % 4);
+    saveBarOffset();
+}
+
+void BpmControl::slotBarShiftEarlier(double v) {
+    if (v > 0) {
+        m_pBarOffset->set(std::fmod(m_pBarOffset->get() + 3, 4));
+        saveBarOffset();
+    }
+}
+
+void BpmControl::slotBarShiftLater(double v) {
+    if (v > 0) {
+        m_pBarOffset->set(std::fmod(m_pBarOffset->get() + 1, 4));
+        saveBarOffset();
+    }
+}
+
+namespace {
+// Seconds of audio on each side of the play position that are analysed
+constexpr double kFitWindowSeconds = 8.0;
+
+// Detects onsets around `position` using the track's (already computed)
+// waveform, trying several frequency bands, and returns the best grid fit:
+// the one with the longest run of regular beats (ties: smallest error).
+// Different tracks carry the beat in different bands (kick = low, clap or
+// hi-hat = high), so no single band works for all of them.
+std::optional<BeatUtils::FittedGrid> fitBestBand(
+        const TrackPointer& pTrack, mixxx::audio::FramePos position) {
+    ConstWaveformPointer pWaveform = pTrack->getWaveform();
+    if (!pWaveform || pWaveform->getCompletion() < pWaveform->getDataSize() ||
+            pWaveform->getAudioVisualRatio() <= 0) {
+        return std::nullopt;
+    }
+    const double ratio = pWaveform->getAudioVisualRatio(); // frames per visual sample
+    const auto sampleRate = pTrack->getSampleRate();
+    // Waveform data is interleaved stereo: [2 * i] and [2 * i + 1]
+    const int totalVisual = pWaveform->getDataSize() / 2;
+    const int centerIndex = static_cast<int>(position.value() / ratio);
+    const int halfWindow = static_cast<int>(kFitWindowSeconds * sampleRate / ratio);
+    const int first = std::max(0, centerIndex - halfWindow);
+    const int last = std::min(totalVisual, centerIndex + halfWindow);
+    if (last - first < 16) {
+        return std::nullopt;
+    }
+    // 0: low+mid, 1: high, 2: all bands
+    constexpr int kBandCount = 3;
+    std::vector<float> envelopes[kBandCount];
+    for (auto& e : envelopes) {
+        e.resize(last - first);
+    }
+    for (int i = first; i < last; ++i) {
+        const auto& l = pWaveform->get(2 * i).filtered;
+        const auto& r = pWaveform->get(2 * i + 1).filtered;
+        envelopes[0][i - first] = 0.5f * (static_cast<float>(l.low) + l.mid + r.low + r.mid);
+        envelopes[1][i - first] = 0.5f * (static_cast<float>(l.high) + r.high);
+        envelopes[2][i - first] = 0.5f * (static_cast<float>(l.all) + r.all);
+    }
+    std::optional<BeatUtils::FittedGrid> best;
+    for (const auto& envelope : envelopes) {
+        const auto onsets = BeatUtils::detectOnsets(
+                envelope, ratio, mixxx::audio::FramePos(first * ratio), sampleRate);
+        const auto fit = BeatUtils::fitConstGridToOnsets(onsets, sampleRate);
+        if (fit && (!best || fit->beatCount > best->beatCount)) {
+            best = fit;
+        }
+    }
+    return best;
+}
+} // namespace
+
+// Fits a constant BPM and phase to the longest run of regular onsets found
+// around the play position (needs at least 5 consecutive beats).
+void BpmControl::slotBeatsFitToDetected(double v) {
+    if (v <= 0) {
+        return;
+    }
+    TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
+    const mixxx::audio::FramePos position = frameInfo().currentPosition;
+    if (!pTrack || !position.isValid()) {
+        return;
+    }
+    const auto sampleRate = pTrack->getSampleRate();
+    const auto fit = fitBestBand(pTrack, position);
+    if (!fit) {
+        kLogger.info() << "beats_fit_to_detected: no stable run of at least 5 beats found";
+        return;
+    }
+    kLogger.info() << "beats_fit_to_detected: fitted" << fit->beatCount
+                   << "beats, BPM" << fit->bpm.value();
+    pTrack->trySetBeats(mixxx::Beats::fromConstTempo(sampleRate, fit->firstBeat, fit->bpm));
+}
+
+// Keeps the current BPM and only shifts the grid so it lines up with the
+// detected onsets around the play position.
+void BpmControl::slotBeatsFitPhaseToDetected(double v) {
+    if (v <= 0) {
+        return;
+    }
+    TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
+    const mixxx::audio::FramePos position = frameInfo().currentPosition;
+    const mixxx::BeatsPointer pBeats = pTrack ? pTrack->getBeats() : nullptr;
+    if (!pBeats || !position.isValid()) {
+        return;
+    }
+    const auto fit = fitBestBand(pTrack, position);
+    if (!fit) {
+        kLogger.info() << "beats_fit_phase_to_detected: no stable run of at least 5 beats found";
+        return;
+    }
+    // Compare the detected beat nearest to the play position with the grid's
+    const double period = 60.0 * pTrack->getSampleRate() / fit->bpm.value();
+    const double k = std::round((position.value() - fit->firstBeat.value()) / period);
+    const mixxx::audio::FramePos detected(fit->firstBeat.value() + k * period);
+    const mixxx::audio::FramePos gridBeat = pBeats->findClosestBeat(detected);
+    if (!gridBeat.isValid()) {
+        return;
+    }
+    const auto translated = pBeats->tryTranslate(detected - gridBeat);
+    if (translated) {
+        pTrack->trySetBeats(*translated);
+    }
+}
+
+namespace {
+// Moves the whole beatgrid by half a beat. The index of every beat is kept, so
+// the red bar lines (every 4th beat) move together with the beats.
+// Works only for constant BPM grids.
+void translateHalfBeat(const TrackPointer& pTrack, double xBeats) {
+    if (!pTrack) {
+        return;
+    }
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    if (!pBeats) {
+        return;
+    }
+    const auto translated = pBeats->tryTranslateBeats(xBeats);
+    if (translated) {
+        pTrack->trySetBeats(*translated);
+    }
+}
+} // namespace
+
+void BpmControl::slotTranslateHalfBeatEarlier(double v) {
+    if (v > 0) {
+        translateHalfBeat(getEngineBuffer()->getLoadedTrack(), -0.5);
+    }
+}
+
+void BpmControl::slotTranslateHalfBeatLater(double v) {
+    if (v > 0) {
+        translateHalfBeat(getEngineBuffer()->getLoadedTrack(), 0.5);
+    }
 }
 
 void BpmControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {

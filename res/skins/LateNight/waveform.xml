@@ -184,9 +184,9 @@
             <SignalHighColor></SignalHighColor>
             <SignalMidColor></SignalMidColor>
             <SignalLowColor></SignalLowColor>
-            <SignalRGBHighColor></SignalRGBHighColor>
-            <SignalRGBMidColor></SignalRGBMidColor>
-            <SignalRGBLowColor></SignalRGBLowColor>
+            <SignalRGBHighColor>#F5EAD6</SignalRGBHighColor>
+            <SignalRGBMidColor>#B36506</SignalRGBMidColor>
+            <SignalRGBLowColor>#0052E1</SignalRGBLowColor>
             <BeatColor><Variable name="BeatColor"/></BeatColor>
             <AxesColor><Variable name="AxesColor"/></AxesColor>
             <BeatHighlightColor></BeatHighlightColor>
@@ -410,6 +410,72 @@
 
                 </Children>
               </WidgetGroup><!-- /Undo & Lock -->
+
+              <WidgetGroup><!-- Bar line (red) shift earlier & later -->
+                <Layout>vertical</Layout>
+                <Size>26f,52f</Size>
+                <Children>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">BarShiftEarlier</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_bar_shift_earlier</SetVariable>
+                  </Template>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">BarShiftLater</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                                        <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_bar_shift_later</SetVariable>
+                  </Template>
+                </Children>
+              </WidgetGroup><!-- /Bar line shift -->
+
+              <WidgetGroup><!-- Half beat shift (beats and red bars together) -->
+                <Layout>vertical</Layout>
+                <Size>26f,52f</Size>
+                <Children>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">HalfShiftEarlier</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                    <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_translate_half_earlier</SetVariable>
+                  </Template>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">HalfShiftLater</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                    <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_translate_half_later</SetVariable>
+                  </Template>
+                </Children>
+              </WidgetGroup><!-- /Half beat shift -->
+
+              <!-- Make the beat closest to the play position the start of a bar -->
+              <Template src="skins:LateNight/controls/button_1state.xml">
+                <SetVariable name="ObjectName">BarSetHere</SetVariable>
+                <SetVariable name="Size">26f,52f</SetVariable>
+                <SetVariable name="BtnSize">library_tall</SetVariable>
+                <SetVariable name="state_0_text">1</SetVariable>
+                <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_bar_set_here</SetVariable>
+              </Template>
+
+              <WidgetGroup><!-- Fit beatgrid to detected beats (BPM+phase / phase only) -->
+                <Layout>vertical</Layout>
+                <Size>26f,52f</Size>
+                <Children>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">FitGrid</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                    <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_fit_to_detected</SetVariable>
+                  </Template>
+                  <Template src="skins:LateNight/controls/button_1state.xml">
+                    <SetVariable name="ObjectName">FitPhase</SetVariable>
+                    <SetVariable name="Size">26f,26f</SetVariable>
+                    <SetVariable name="BtnSize">grid</SetVariable>
+                    <SetVariable name="ConfigKey"><Variable name="Group"/>,beats_fit_phase_to_detected</SetVariable>
+                  </Template>
+                </Children>
+              </WidgetGroup><!-- /Fit beatgrid -->
 
               <WidgetGroup><!-- Hotcue shift -->
                 <Layout>vertical</Layout>

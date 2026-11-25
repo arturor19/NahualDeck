@@ -269,6 +269,23 @@ Description:
                         </Children>
                       </WidgetGroup>
 
+                      <!-- Kick marks (white T) on top of the waveform -->
+                      <WidgetGroup>
+                        <Layout>stacked</Layout>
+                        <Size>-1me,18f</Size>
+                        <Children>
+                          <!-- translucent cover when waveforms are hidden -->
+                          <Template src="skins:LateNight/helpers/skin_settings_cover_inverted.xml">
+                            <SetVariable name="Setting">[Skin],show_waveforms</SetVariable>
+                          </Template>
+                          <Template src="skins:LateNight/helpers/skin_settings_button_2state.xml">
+                            <SetVariable name="TooltipId"></SetVariable>
+                            <SetVariable name="Text">Kick marks on waveform</SetVariable>
+                            <SetVariable name="Setting">[Skin],show_kick_marks</SetVariable>
+                          </Template>
+                        </Children>
+                      </WidgetGroup>
+
                       <!-- Keep same height for all waveforms -->
                       <WidgetGroup>
                         <Layout>stacked</Layout>

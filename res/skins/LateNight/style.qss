@@ -1068,3 +1068,9 @@ WLibrarySidebar {
 #Border58 {
   border: 1px solid #585858;
 }
+
+/* Red bar line (every 4th beat) buttons in the waveform beat grid row */
+WPushButton#BarSetHere {
+  color: #ff4040;
+  font-weight: bold;
+}

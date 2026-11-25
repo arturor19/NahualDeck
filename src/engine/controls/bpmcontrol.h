@@ -102,6 +102,24 @@ class BpmControl : public EngineControl {
     void slotAdjustBeatsSlower(double);
     void slotTranslateBeatsEarlier(double);
     void slotTranslateBeatsLater(double);
+    void slotBarShiftEarlier(double);
+    void slotBarShiftLater(double);
+    void slotBarSetHere(double);
+    void slotBeatsFitToDetected(double);
+    void slotReanalyzePrepare(double);
+    bool autoSetBarOffset(const TrackPointer& pTrack);
+    void saveBarOffset();
+    void slotSteadyLoopCue(int loopBeats, int section, double value);
+    int createSteadyLoopCue(const TrackPointer& pTrack,
+            int hotcueIndex,
+            int loopBeats,
+            bool overwrite,
+            int section = 1);
+    void autoCreateLoopCue(const TrackPointer& pTrack);
+    bool restoreBarOffset(const TrackPointer& pTrack);
+    void slotTranslateHalfBeatEarlier(double);
+    void slotTranslateHalfBeatLater(double);
+    void slotBeatsFitPhaseToDetected(double);
     void slotTranslateBeatsHalf(double);
     void slotTranslateBeatsMove(double);
 
@@ -152,6 +170,24 @@ class BpmControl : public EngineControl {
     std::unique_ptr<ControlPushButton> m_pTranslateBeatsLater;
     std::unique_ptr<ControlPushButton> m_pTranslateBeatsHalf;
     std::unique_ptr<ControlEncoder> m_pTranslateBeatsMove;
+    // Which beat (0..3) is drawn as the start of a bar in the waveform.
+    // Moves only the bar lines, not the beatgrid. Not persisted.
+    std::unique_ptr<ControlObject> m_pBarOffset;
+    std::unique_ptr<ControlPushButton> m_pBarShiftEarlier;
+    std::unique_ptr<ControlPushButton> m_pBarShiftLater;
+    std::unique_ptr<ControlPushButton> m_pBarSetHere;
+    std::unique_ptr<ControlPushButton> m_pBeatsFitToDetected;
+    QMetaObject::Connection m_barOffsetWaveformConnection;
+    // Re-analysis requested by the user: waits for the new grid, then re-detects the bar line
+    std::unique_ptr<ControlPushButton> m_pReanalyzePrepare;
+    QMetaObject::Connection m_reanalyzeConnection;
+    // Cue loop on the first steady rhythm of the track
+    std::unique_ptr<ControlObject> m_pSteadyLoopSlot;    // hotcue index (0 based) to use
+    std::unique_ptr<ControlObject> m_pSteadyLoopStatus;  // result of the last request
+    std::vector<std::unique_ptr<ControlPushButton>> m_steadyLoopButtons;
+    std::unique_ptr<ControlPushButton> m_pTranslateHalfEarlier;
+    std::unique_ptr<ControlPushButton> m_pTranslateHalfLater;
+    std::unique_ptr<ControlPushButton> m_pBeatsFitPhaseToDetected;
     std::unique_ptr<ControlPushButton> m_pBeatsUndo;
     std::unique_ptr<ControlObject> m_pBeatsUndoPossible;
 

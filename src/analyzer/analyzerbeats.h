@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "analyzer/analyzer.h"
+#include "analyzer/beatphaserefiner.h"
 #include "analyzer/plugins/analyzerplugin.h"
 #include "preferences/beatdetectionsettings.h"
 #include "preferences/usersettings.h"
@@ -41,6 +42,8 @@ class AnalyzerBeats : public Analyzer {
     bool m_bPreferencesFixedTempo;
     bool m_bPreferencesFastAnalysis;
 
+    mixxx::BeatPhaseRefiner m_phaseRefiner;
+    bool m_phaseRefinerActive;
     mixxx::audio::SampleRate m_sampleRate;
     mixxx::audio::ChannelCount m_channelCount;
     SINT m_maxFramesToProcess;

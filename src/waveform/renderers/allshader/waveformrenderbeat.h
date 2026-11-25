@@ -1,11 +1,17 @@
 #pragma once
 
 #include <QColor>
+#include <memory>
+#include <vector>
 
+#include "audio/frame.h"
+#include "audio/types.h"
 #include "rendergraph/geometrynode.h"
 #include "util/class.h"
+#include "waveform/waveform.h"
 #include "waveform/renderers/waveformrendererabstract.h"
 
+class ControlProxy;
 class QDomNode;
 class SkinContext;
 
@@ -39,6 +45,20 @@ class allshader::WaveformRenderBeat final
   private:
     QColor m_color;
     bool m_isSlipRenderer;
+    rendergraph::GeometryNode* m_pBarNode{nullptr};
+    // Kick drum marks: onsets of the low band, found once per waveform
+    rendergraph::GeometryNode* m_pKickNode{nullptr};
+    ConstWaveformPointer m_pKickWaveform;
+    int m_kickWaveformSize{0};
+    std::vector<double> m_kickFrames;
+    std::unique_ptr<ControlProxy> m_pShowKickMarks;
+    bool m_showKickMarksResolved{false};
+
+    void updateKickOnsets(const ConstWaveformPointer& pWaveform, mixxx::audio::SampleRate sampleRate);
+    void updateKickNode(::WaveformRendererAbstract::PositionSource positionType,
+            mixxx::audio::FramePos startPosition,
+            mixxx::audio::FramePos endPosition,
+            float devicePixelRatio);
 
     bool preprocessInner();
 

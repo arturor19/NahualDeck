@@ -1,5 +1,7 @@
 #include "widget/wcuemenupopup.h"
 
+#include "widget/firstloopcuerequest.h"
+
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <optional>
@@ -150,6 +152,32 @@ WCueMenuPopup::WCueMenuPopup(UserSettingsPointer pConfig, QWidget* parent)
             this,
             &WCueMenuPopup::slotSavedJumpCueManual);
 
+    // Replace this cue with a loop at a good section of the track: the first or the second
+    QVBoxLayout* pSteadyLoopLayout = new QVBoxLayout();
+    for (const bool second : {false, true}) {
+        QHBoxLayout* pRow = new QHBoxLayout();
+        QLabel* pLabel = new QLabel(second ? tr("Loop 2nd:") : tr("Loop 1st:"), this);
+        pLabel->setObjectName("CueSteadyLoopLabel");
+        pLabel->setToolTip(second ? tr("Replace this cue with a saved loop at the second "
+                                       "good section of the track, with this many beats")
+                                  : tr("Replace this cue with a saved loop at the first "
+                                       "good section of the track, with this many beats"));
+        pRow->addWidget(pLabel);
+        for (const int beats : {4, 8, 16}) {
+            auto* pButton = new QPushButton(QString::number(beats), this);
+            pButton->setObjectName("CueSteadyLoopButton");
+            pButton->setToolTip(tr("Replace this cue with a loop of %1 beats at the %2 good "
+                                   "section of the track")
+                                        .arg(beats)
+                                        .arg(second ? tr("second") : tr("first")));
+            connect(pButton, &QPushButton::clicked, this, [this, beats, second]() {
+                slotSteadyLoopCue(beats, second);
+            });
+            pRow->addWidget(pButton);
+        }
+        pSteadyLoopLayout->addLayout(pRow);
+    }
+
     QHBoxLayout* pLabelLayout = new QHBoxLayout();
     pLabelLayout->addWidget(m_pCueNumber.get());
     pLabelLayout->addStretch(1);
@@ -167,6 +195,7 @@ WCueMenuPopup::WCueMenuPopup(UserSettingsPointer pConfig, QWidget* parent)
     pRightLayout->addWidget(m_pSavedLoopCue.get());
     pRightLayout->addStretch(1);
     pRightLayout->addWidget(m_pSavedJumpCue.get());
+    pRightLayout->addLayout(pSteadyLoopLayout);
 
     QHBoxLayout* pMainLayout = new QHBoxLayout();
     pMainLayout->addLayout(pLeftLayout);
@@ -187,6 +216,7 @@ void WCueMenuPopup::setTrackCueGroup(
 
     m_pTrack = pTrack;
     m_pCue = pCue;
+    m_group = group;
 
     if (m_pBeatLoopSize.getKey().group != group) {
         m_pBeatLoopSize = PollingControlProxy(group, "beatloop_size");
@@ -204,6 +234,16 @@ void WCueMenuPopup::setTrackCueGroup(
         m_pQuantizeEnabled = PollingControlProxy(group, "quantize");
     }
     slotUpdate();
+}
+
+void WCueMenuPopup::slotSteadyLoopCue(int beats, bool second) {
+    if (!m_pTrack || !m_pCue || m_group.isEmpty()) {
+        return;
+    }
+    const int hotcueIndex = m_pCue->getHotCue();
+    // The cue is replaced, so the popup must not keep a reference to it
+    hide();
+    firstloopcue::request(m_group, hotcueIndex, beats, parentWidget(), second);
 }
 
 void WCueMenuPopup::slotUpdate() {

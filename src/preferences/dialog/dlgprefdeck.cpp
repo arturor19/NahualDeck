@@ -1,6 +1,8 @@
 #include "preferences/dialog/dlgprefdeck.h"
 
+#include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QLabel>
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
@@ -42,11 +44,50 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
                   kAppGroup, QStringLiteral("num_decks"), this)),
           m_pNumSamplers(make_parented<ControlProxy>(
                   kAppGroup, QStringLiteral("num_samplers"), this)),
+          m_pAutoLoopCueSlot(nullptr),
+          m_pAutoLoopCueBeats(nullptr),
+          m_pAutoLoopCueSection(nullptr),
           m_iNumConfiguredDecks(0),
           m_iNumConfiguredSamplers(0) {
     setupUi(this);
     // Create text color for the cue mode link "?" to the manual
     createLinkColor();
+
+    // Cue loop at the first steady rhythm of a track, put in a hotcue when the track is loaded
+    {
+        const int row = GridLayout1->rowCount();
+        auto* pSlotLabel = new QLabel(tr("Auto loop cue hotcue:"), groupBoxDeckOptions);
+        pSlotLabel->setToolTip(tr("When a track is loaded, put a saved loop at a good section "
+                                  "of the track in this hotcue. A hotcue that is already set is never replaced."));
+        m_pAutoLoopCueSlot = new QComboBox(groupBoxDeckOptions);
+        m_pAutoLoopCueSlot->addItem(tr("Off"), 0);
+        for (int i = 1; i <= 8; ++i) {
+            m_pAutoLoopCueSlot->addItem(tr("Hotcue %1").arg(i), i);
+        }
+        auto* pBeatsLabel = new QLabel(tr("Auto loop cue length:"), groupBoxDeckOptions);
+        m_pAutoLoopCueBeats = new QComboBox(groupBoxDeckOptions);
+        for (const int beats : {4, 8, 16}) {
+            m_pAutoLoopCueBeats->addItem(tr("%1 beats").arg(beats), beats);
+        }
+        auto* pSectionLabel = new QLabel(tr("Auto loop cue section:"), groupBoxDeckOptions);
+        pSectionLabel->setToolTip(tr("A good section starts on a bar, has a steady rhythm, "
+                                     "sounds the same in the next 16 beats and does not end in a fill."));
+        m_pAutoLoopCueSection = new QComboBox(groupBoxDeckOptions);
+        m_pAutoLoopCueSection->addItem(tr("First good section"), 1);
+        m_pAutoLoopCueSection->addItem(tr("Second good section"), 2);
+        GridLayout1->addWidget(pSlotLabel, row, 0);
+        GridLayout1->addWidget(m_pAutoLoopCueSlot, row, 1);
+        GridLayout1->addWidget(pBeatsLabel, row + 1, 0);
+        GridLayout1->addWidget(m_pAutoLoopCueBeats, row + 1, 1);
+        GridLayout1->addWidget(pSectionLabel, row + 2, 0);
+        GridLayout1->addWidget(m_pAutoLoopCueSection, row + 2, 1);
+        m_pAutoLoopCueSection->setCurrentIndex(m_pAutoLoopCueSection->findData(
+                m_pConfig->getValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueSection")), 1)));
+        m_pAutoLoopCueSlot->setCurrentIndex(m_pAutoLoopCueSlot->findData(
+                m_pConfig->getValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueSlot")), 0)));
+        m_pAutoLoopCueBeats->setCurrentIndex(m_pAutoLoopCueBeats->findData(
+                m_pConfig->getValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueBeats")), 4)));
+    }
 
     m_pNumDecks->connectValueChanged(this, [=, this](double value) { slotNumDecksChanged(value); });
     slotNumDecksChanged(m_pNumDecks->get(), true);
@@ -524,6 +565,11 @@ void DlgPrefDeck::slotUpdate() {
 }
 
 void DlgPrefDeck::slotResetToDefaults() {
+    if (m_pAutoLoopCueSlot && m_pAutoLoopCueBeats && m_pAutoLoopCueSection) {
+        m_pAutoLoopCueSlot->setCurrentIndex(0);
+        m_pAutoLoopCueBeats->setCurrentIndex(0);
+        m_pAutoLoopCueSection->setCurrentIndex(0);
+    }
     // Track time display mode
     slotSetTrackTimeDisplay(kDefaultPositionDisplayType);
 
@@ -695,6 +741,14 @@ void DlgPrefDeck::slotLoadWhenDeckPlayingIndexChanged(int comboboxIndex) {
 }
 
 void DlgPrefDeck::slotApply() {
+    if (m_pAutoLoopCueSlot && m_pAutoLoopCueBeats && m_pAutoLoopCueSection) {
+        m_pConfig->setValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueSection")),
+                m_pAutoLoopCueSection->currentData().toInt());
+        m_pConfig->setValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueSlot")),
+                m_pAutoLoopCueSlot->currentData().toInt());
+        m_pConfig->setValue(ConfigKey(kControlsGroup, QStringLiteral("AutoLoopCueBeats")),
+                m_pAutoLoopCueBeats->currentData().toInt());
+    }
     m_pConfig->set(ConfigKey(kControlsGroup, QStringLiteral("SetIntroStartAtMainCue")),
             ConfigValue(m_bSetIntroStartAtMainCue));
 

@@ -65,6 +65,7 @@ class WCueMenuPopup : public QWidget {
     void slotDeleteCue();
     void slotUpdate();
     void slotStandardCue();
+    void slotSteadyLoopCue(int beats, bool second);
     void slotSavedJumpCueManual();
     void slotSavedJumpCueAuto();
     /// This slot is called when the saved loop button is being left pressed,
@@ -100,6 +101,7 @@ class WCueMenuPopup : public QWidget {
     std::unique_ptr<CueMenuPushButton> m_pStandardCue;
     std::unique_ptr<CueMenuPushButton> m_pSavedLoopCue;
     std::unique_ptr<CueMenuPushButton> m_pSavedJumpCue;
+    QString m_group;
 
   protected:
     void closeEvent(QCloseEvent* event) override;

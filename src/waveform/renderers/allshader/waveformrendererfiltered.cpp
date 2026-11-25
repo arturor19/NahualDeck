@@ -1,5 +1,8 @@
 #include "waveform/renderers/allshader/waveformrendererfiltered.h"
 
+#include <QVector3D>
+#include <algorithm>
+
 #include "rendergraph/material/rgbmaterial.h"
 #include "rendergraph/vertexupdaters/rgbvertexupdater.h"
 #include "track/track.h"
@@ -8,6 +11,18 @@
 #include "waveform/waveform.h"
 
 using namespace rendergraph;
+
+namespace {
+// RGB Stacked: height of the low, mid and high bands relative to each other
+constexpr float kStackedBandScale[3] = {1.0f, 0.62f, 0.34f};
+// The top of the low band (kick drum) is drawn as a lighter "cap" so that the
+// peak of every kick is easy to see. The cap is white-hot on the attack.
+constexpr float kPeakCapStart = 0.72f; // fraction of the low band height where the cap begins
+constexpr float kPeakMinLevel = 40.f;  // below this (0..255) the low band has no cap
+constexpr float kPeakAttackRange = 80.f; // rise (0..255) from which the cap is fully white
+const QVector3D kPeakCapColor(0.60f * 255.f, 0.78f * 255.f, 1.0f * 255.f);
+const QVector3D kPeakAttackColor(255.f, 255.f, 255.f);
+} // namespace
 
 namespace allshader {
 
@@ -99,7 +114,9 @@ bool WaveformRendererFiltered::preprocessInner() {
     const int numVerticesPerLine = 6; // 2 triangles
 
     // low, mid, high + horizontal axis
-    int reserved = numVerticesPerLine * (pixelLength * 3 + 1);
+    // Stacked mode adds two peak caps (upper and lower) per pixel
+    const int capRects = m_bRgbStacked ? 2 : 0;
+    int reserved = numVerticesPerLine * (pixelLength * (3 + capRects) + 1);
 
     geometry().setDrawingMode(Geometry::DrawingMode::Triangles);
     geometry().allocate(reserved);
@@ -144,6 +161,9 @@ bool WaveformRendererFiltered::preprocessInner() {
                     numVerticesPerLine * (1 + pixelLength)},
             {geometry().vertexDataAs<Geometry::RGBColoredPoint2D>() +
                     numVerticesPerLine * (1 + pixelLength * 2)}};
+    RGBVertexUpdater capUpdater{geometry().vertexDataAs<Geometry::RGBColoredPoint2D>() +
+            numVerticesPerLine * (1 + pixelLength * 3)};
+    float recentLow[3] = {0.f, 0.f, 0.f}; // low band level of the previous pixels
     const double maxSamplingRange = visualIncrementPerPixel / 2.0;
 
     for (int pos = 0; pos < pixelLength; ++pos) {
@@ -180,6 +200,12 @@ bool WaveformRendererFiltered::preprocessInner() {
         for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
             max[bandIndex][0] *= bandGain[bandIndex];
             max[bandIndex][1] *= bandGain[bandIndex];
+            if (m_bRgbStacked) {
+                // Mids and highs are drawn narrower so the low band (kick drum)
+                // silhouette stays visible behind them
+                max[bandIndex][0] *= kStackedBandScale[bandIndex];
+                max[bandIndex][1] *= kStackedBandScale[bandIndex];
+            }
 
             vertexUpdater[bandIndex].addRectangle(
                     {fpos - halfPixelSize,
@@ -189,14 +215,36 @@ bool WaveformRendererFiltered::preprocessInner() {
                     {rgb[bandIndex]});
         }
 
+        if (m_bRgbStacked) {
+            // Peak caps on the low band
+            const float lowUp = heightFactor * max[0][0];
+            const float lowDown = heightFactor * max[0][1];
+            const float level = 0.5f * (u8max[0][0] + u8max[0][1]);
+            const float attack = std::max(0.f, level - std::min({recentLow[0], recentLow[1], recentLow[2]}));
+            const float hot = std::min(1.f, attack / kPeakAttackRange);
+            const QVector3D capColor = kPeakCapColor * (1.f - hot) + kPeakAttackColor * hot;
+            const bool hasCap = level >= kPeakMinLevel;
+            const float capUp = hasCap ? lowUp * kPeakCapStart : lowUp;
+            const float capDown = hasCap ? lowDown * kPeakCapStart : lowDown;
+            capUpdater.addRectangle({fpos - halfPixelSize, halfBreadth - lowUp},
+                    {fpos + halfPixelSize, halfBreadth - capUp},
+                    {capColor});
+            capUpdater.addRectangle({fpos - halfPixelSize, halfBreadth + capDown},
+                    {fpos + halfPixelSize, halfBreadth + lowDown},
+                    {capColor});
+            recentLow[2] = recentLow[1];
+            recentLow[1] = recentLow[0];
+            recentLow[0] = level;
+        }
+
         xVisualFrame += visualIncrementPerPixel;
     }
 
     DEBUG_ASSERT(reserved ==
             vertexUpdater[0].index() + vertexUpdater[1].index() +
-                    vertexUpdater[2].index() +
-                    numVerticesPerLine); // all lines on the three channels and
-                                         // the axis
+                    vertexUpdater[2].index() + capUpdater.index() +
+                    numVerticesPerLine); // all lines on the three channels, the
+                                         // peak caps and the axis
 
     markDirtyMaterial();
 

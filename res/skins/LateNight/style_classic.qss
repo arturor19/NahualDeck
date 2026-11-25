@@ -2938,3 +2938,48 @@ WSearchLineEdit::indicator:unchecked:selected {
 }
 /************** common styles for WEffectSelector ******************************
 *************** QSpinBox, QMenu, QToolTip *************************************/
+
+/* Red bar line shift buttons (every 4th beat) */
+  #BarShiftEarlier {
+    image: url(skins:LateNight/classic/buttons/btn__bar_shift_earlier.svg) no-repeat center center;
+    }
+    #BarShiftEarlier[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__bar_shift_earlier_active.svg) no-repeat center center;
+    }
+
+  #BarShiftLater {
+    image: url(skins:LateNight/classic/buttons/btn__bar_shift_later.svg) no-repeat center center;
+    }
+    #BarShiftLater[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__bar_shift_later_active.svg) no-repeat center center;
+    }
+
+/* Fit beatgrid to detected beats */
+  #FitGrid {
+    image: url(skins:LateNight/classic/buttons/btn__fit_grid.svg) no-repeat center center;
+    }
+    #FitGrid[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__fit_grid_active.svg) no-repeat center center;
+    }
+
+  #FitPhase {
+    image: url(skins:LateNight/classic/buttons/btn__fit_phase.svg) no-repeat center center;
+    }
+    #FitPhase[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__fit_phase_active.svg) no-repeat center center;
+    }
+
+/* Half beat shift (red bar moves with the beats) */
+  #HalfShiftEarlier {
+    image: url(skins:LateNight/classic/buttons/btn__half_shift_earlier.svg) no-repeat center center;
+    }
+    #HalfShiftEarlier[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__half_shift_earlier_active.svg) no-repeat center center;
+    }
+
+  #HalfShiftLater {
+    image: url(skins:LateNight/classic/buttons/btn__half_shift_later.svg) no-repeat center center;
+    }
+    #HalfShiftLater[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__half_shift_later_active.svg) no-repeat center center;
+    }
