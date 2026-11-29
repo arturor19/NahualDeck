@@ -1,0 +1,103 @@
+# Builds the NahualDeck APK, only when started by hand:
+#   Actions > NahualDeck Android > Run workflow
+#
+# The APK is NOT signed: the signing key stays on the developer's computer. Sign it there
+# before installing it, with the same key as the installed app, so that it updates it.
+name: NahualDeck Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "generic: any 64 bit phone. optimized: ARMv8.2 with dotprod only"
+        type: choice
+        options:
+          - generic
+          - optimized
+        default: generic
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK (${{ inputs.variant }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      OPT_FLAGS: >-
+        -O3 -g1 -DNDEBUG -flto=thin
+        ${{ inputs.variant == 'optimized' && '-march=armv8.2-a+fp16+dotprod -mtune=cortex-a78' || '' }}
+      OPT_LINK: -flto=thin
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          # for `git describe`
+          fetch-depth: 0
+
+      - name: Free up disk space
+        run: |
+          sudo apt-get autoremove -y && sudo apt-get clean
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go \
+            /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Python /opt/microsoft /opt/az \
+            /usr/share/dotnet /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/vcpkg
+          df -h /
+
+      - name: Set up build environment
+        run: tools/android_buildenv.sh setup
+        env:
+          BUILDENV_BASEPATH: /home/runner/buildenv
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: /home/runner/.cache/ccache
+          key: nahualdeck-android-${{ inputs.variant }}-${{ github.sha }}
+          restore-keys: |
+            nahualdeck-android-${{ inputs.variant }}-
+
+      - name: Configure
+        run: |
+          ccache --max-size=2G
+          cmake -S . -B build \
+            -DBULK=ON -DQT6=ON -DQML=ON -DHID=ON \
+            -DVCPKG_TARGET_TRIPLET=arm64-android \
+            -DVCPKG_DEFAULT_HOST_TRIPLET=x64-linux-release \
+            -DCMAKE_SYSTEM_NAME=Android -DBUILD_TESTING=OFF -DBUILD_BENCH=OFF \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DWARNINGS_FATAL=ON -DDEBUG_ASSERTIONS_FATAL=OFF \
+            -DBATTERY=ON -DBROADCAST=ON -DDOWNLOAD_MANUAL=OFF -DKEYFINDER=ON \
+            -DLILV=ON -DOPUS=ON -DQTKEYCHAIN=ON -DVINYLCONTROL=ON \
+            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=$OPT_FLAGS" \
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=$OPT_FLAGS" \
+            "-DCMAKE_SHARED_LINKER_FLAGS_RELWITHDEBINFO=$OPT_LINK" \
+            "-DCMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO=$OPT_LINK"
+
+      - name: Build
+        # keeps going after a failed file, to report all the errors of one run
+        run: cmake --build build --parallel "$(nproc)" -- -k
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: /home/runner/.cache/ccache
+          key: nahualdeck-android-${{ inputs.variant }}-${{ github.sha }}
+
+      - name: Collect the APK
+        run: |
+          apk="$(find build -name '*.apk' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
+          test -n "$apk"
+          mkdir out
+          cp "$apk" "out/NahualDeck-${GITHUB_SHA::10}-${{ inputs.variant }}-sin-firmar.apk"
+          cd out && sha256sum ./*.apk | tee SHA256SUMS
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: NahualDeck-${{ inputs.variant }}-sin-firmar
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

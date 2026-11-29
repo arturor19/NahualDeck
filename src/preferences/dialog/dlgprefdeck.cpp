@@ -44,11 +44,11 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
                   kAppGroup, QStringLiteral("num_decks"), this)),
           m_pNumSamplers(make_parented<ControlProxy>(
                   kAppGroup, QStringLiteral("num_samplers"), this)),
+          m_iNumConfiguredDecks(0),
+          m_iNumConfiguredSamplers(0),
           m_pAutoLoopCueSlot(nullptr),
           m_pAutoLoopCueBeats(nullptr),
-          m_pAutoLoopCueSection(nullptr),
-          m_iNumConfiguredDecks(0),
-          m_iNumConfiguredSamplers(0) {
+          m_pAutoLoopCueSection(nullptr) {
     setupUi(this);
     // Create text color for the cue mode link "?" to the manual
     createLinkColor();

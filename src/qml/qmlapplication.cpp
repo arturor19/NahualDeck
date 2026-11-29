@@ -388,10 +388,12 @@ QmlApplication::QmlApplication(
 
 void QmlApplication::slotWindowChanged(QQuickWindow* window) {
     if (window) {
+#if defined(Q_OS_ANDROID)
         if (!m_pFrameProbe) {
             m_pFrameProbe = new mixxx::qml::FrameProbe(this);
         }
         m_pFrameProbe->attach(window);
+#endif
         connect(window,
                 &QQuickWindow::afterFrameEnd,
                 this,
