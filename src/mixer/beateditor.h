@@ -1,10 +1,12 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
 #include <functional>
 #include <memory>
 #include <vector>
 
+#include "mixer/verifiedgrids.h"
 #include "track/track_decl.h"
 
 class ControlObject;
@@ -21,7 +23,11 @@ class EffectsManager;
 ///  - `beatedit_save` stores the track and the bar line at once (Android may end the
 ///    app without the clean shutdown or track change that would otherwise do it);
 ///  - `beatedit_metronome` switches a click that follows the grid. It uses the second
-///    slot of the effect unit of PAD FX (unit 3 for deck 1, unit 4 for deck 2).
+///    slot of the effect unit of PAD FX (unit 3 for deck 1, unit 4 for deck 2);
+///  - writing 1 to `beatedit_verify` records the grid as checked by the user (see
+///    VerifiedGrids), -1 takes that back. `beatedit_verified` tells the result, a
+///    VerifiedGrids::Status, and `[NdBeatEdit],verified_count` how many there are.
+///    Setting `beatedit_numbers` records the grid the track has before any change.
 class BeatEditor : public QObject {
     Q_OBJECT
   public:
@@ -29,6 +35,7 @@ class BeatEditor : public QObject {
 
     BeatEditor(std::shared_ptr<EffectsManager> pEffectsManager,
             std::function<void(const TrackPointer&)> saveTrack,
+            const QString& verifiedGridsPath,
             QObject* pParent = nullptr);
     ~BeatEditor() override;
 
@@ -39,13 +46,21 @@ class BeatEditor : public QObject {
         std::unique_ptr<ControlObject> pShift;
         std::unique_ptr<ControlObject> pSave;
         std::unique_ptr<ControlObject> pMetronome;
+        std::unique_ptr<ControlObject> pVerify;
+        std::unique_ptr<ControlObject> pVerified;
     };
 
     void shift(int deckIndex, double frames);
     void save(int deckIndex);
     void setMetronome(int deckIndex, bool on);
+    void open(int deckIndex);
+    void verify(int deckIndex, bool right);
+    /// Brings `beatedit_verified` and the count up to date
+    void publishVerified(int deckIndex, bool failed = false);
 
     std::shared_ptr<EffectsManager> m_pEffectsManager;
     std::function<void(const TrackPointer&)> m_save;
+    VerifiedGrids m_verifiedGrids;
+    std::unique_ptr<ControlObject> m_pVerifiedCount;
     Deck m_decks[kNumDecks];
 };

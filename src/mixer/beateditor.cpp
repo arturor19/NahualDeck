@@ -26,6 +26,11 @@ QString deckGroup(int deckIndex) {
     return QStringLiteral("[Channel%1]").arg(deckIndex + 1);
 }
 
+int barOffset(int deckIndex) {
+    return static_cast<int>(ControlObject::get(
+            ConfigKey(deckGroup(deckIndex), QStringLiteral("beats_bar_offset"))));
+}
+
 // ControlObject::set (not the object's own set) so that the owner of the control notices
 void setControl(const QString& group, const QString& item, double value) {
     ControlObject::set(ConfigKey(group, item), value);
@@ -35,10 +40,15 @@ void setControl(const QString& group, const QString& item, double value) {
 
 BeatEditor::BeatEditor(std::shared_ptr<EffectsManager> pEffectsManager,
         std::function<void(const TrackPointer&)> saveTrack,
+        const QString& verifiedGridsPath,
         QObject* pParent)
         : QObject(pParent),
           m_pEffectsManager(std::move(pEffectsManager)),
-          m_save(std::move(saveTrack)) {
+          m_save(std::move(saveTrack)),
+          m_verifiedGrids(verifiedGridsPath),
+          m_pVerifiedCount(std::make_unique<ControlObject>(ConfigKey(
+                  QStringLiteral("[NdBeatEdit]"), QStringLiteral("verified_count")))) {
+    m_pVerifiedCount->set(m_verifiedGrids.count());
     for (int deckIndex = 0; deckIndex < kNumDecks; ++deckIndex) {
         Deck& deck = m_decks[deckIndex];
         const auto create = [deckIndex](const QString& item) {
@@ -51,6 +61,24 @@ BeatEditor::BeatEditor(std::shared_ptr<EffectsManager> pEffectsManager,
         deck.pShift = create(QStringLiteral("beatedit_shift"));
         deck.pSave = create(QStringLiteral("beatedit_save"));
         deck.pMetronome = create(QStringLiteral("beatedit_metronome"));
+        deck.pVerify = create(QStringLiteral("beatedit_verify"));
+        deck.pVerified = create(QStringLiteral("beatedit_verified"));
+        connect(deck.pNumbers.get(),
+                &ControlObject::valueChanged,
+                this,
+                [this, deckIndex](double value) {
+                    if (value > 0) {
+                        open(deckIndex);
+                    }
+                });
+        connect(deck.pVerify.get(),
+                &ControlObject::valueChanged,
+                this,
+                [this, deckIndex](double value) {
+                    if (value != 0) {
+                        verify(deckIndex, value > 0);
+                    }
+                });
         connect(deck.pShift.get(),
                 &ControlObject::valueChanged,
                 this,
@@ -96,6 +124,30 @@ void BeatEditor::save(int deckIndex) {
     if (pTrack && m_save) {
         m_save(pTrack);
     }
+    // saved after every change: the grid may not be the verified one any more
+    publishVerified(deckIndex);
+}
+
+void BeatEditor::open(int deckIndex) {
+    const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(deckGroup(deckIndex));
+    const bool failed = pTrack && pTrack->getBeats() &&
+            !m_verifiedGrids.keepReference(pTrack, barOffset(deckIndex));
+    publishVerified(deckIndex, failed);
+}
+
+void BeatEditor::verify(int deckIndex, bool right) {
+    const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(deckGroup(deckIndex));
+    const bool done = right ? m_verifiedGrids.verify(pTrack, barOffset(deckIndex))
+                            : m_verifiedGrids.remove(pTrack);
+    publishVerified(deckIndex, !done);
+}
+
+void BeatEditor::publishVerified(int deckIndex, bool failed) {
+    const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(deckGroup(deckIndex));
+    const auto status = failed ? VerifiedGrids::Status::Error
+                               : m_verifiedGrids.status(pTrack, barOffset(deckIndex));
+    m_decks[deckIndex].pVerified->set(static_cast<int>(status));
+    m_pVerifiedCount->set(m_verifiedGrids.count());
 }
 
 void BeatEditor::setMetronome(int deckIndex, bool on) {

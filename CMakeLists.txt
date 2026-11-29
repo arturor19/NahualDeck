@@ -1522,6 +1522,7 @@ add_library(
   src/mixer/microphone.cpp
   src/mixer/beateditor.cpp
   src/mixer/padsamples.cpp
+  src/mixer/verifiedgrids.cpp
   src/mixer/playerinfo.cpp
   src/mixer/playermanager.cpp
   src/mixer/previewdeck.cpp

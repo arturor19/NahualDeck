@@ -556,7 +556,14 @@ void CoreServices::initialize() {
                 // does nothing if the track has not changed
                 m_pTrackCollectionManager->saveTrack(pTrack);
                 getSettings()->save(); // the bar line is kept there
-            });
+            },
+#ifdef Q_OS_ANDROID
+            // where it can be copied from the phone
+            QStringLiteral("/storage/emulated/0/Mixxx/nahual_verified_grids.json"));
+#else
+            QDir(pConfig->getSettingsPath())
+                    .filePath(QStringLiteral("nahual_verified_grids.json")));
+#endif
     m_pPadSamples = std::make_unique<PadSamples>(
             [pPlayerManager = m_pPlayerManager.get()]() {
                 pPlayerManager->saveSamplers();

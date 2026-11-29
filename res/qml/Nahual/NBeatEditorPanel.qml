@@ -28,6 +28,8 @@ Rectangle {
     property bool dragGrid: true
     // a loop started here is ended on the way out
     property bool startedLoop: false
+    // waiting for the second tap of the verified button
+    property bool confirming: false
 
     function changed() {
         saveTimer.restart();
@@ -70,6 +72,34 @@ Rectangle {
 
         group: panel.deckGroup
         key: "beatedit_numbers"
+    }
+    // VerifiedGrids::Status: 0 no, 1 verified, 2 changed since, -1 could not be saved
+    Mixxx.ControlProxy {
+        id: verifiedControl
+
+        group: panel.deckGroup
+        key: "beatedit_verified"
+
+        onValueChanged: panel.confirming = false
+    }
+    Mixxx.ControlProxy {
+        id: verifyControl
+
+        group: panel.deckGroup
+        key: "beatedit_verify"
+    }
+    Mixxx.ControlProxy {
+        id: verifiedCount
+
+        group: "[NdBeatEdit]"
+        key: "verified_count"
+    }
+    Timer {
+        id: confirmTimer
+
+        interval: 3000
+
+        onTriggered: panel.confirming = false
     }
     Mixxx.ControlProxy {
         id: previewControl
@@ -190,6 +220,42 @@ Rectangle {
 
                 // the engine toggles the lock whatever is written
                 onTapped: lockControl.value = 0
+            }
+            // "I checked this grid and it is right": kept to study the analyzer with.
+            // Two taps, so that it is never recorded by accident
+            Key {
+                readonly property int gridStatus: Math.round(verifiedControl.value)
+                readonly property string count: " (" + Math.round(verifiedCount.value) + ")"
+
+                Layout.fillWidth: false
+                Layout.preferredWidth: 178
+                accent: gridStatus < 0 ? "#e0606a" : panel.confirming || gridStatus === 2 ? "#e8c35a" : "#62c4b0"
+                enabled: bpmControl.value > 0
+                lit: panel.confirming
+                solid: gridStatus === 1 && !panel.confirming
+                text: {
+                    if (panel.confirming)
+                        return gridStatus === 1 ? Lang.t("TAP AGAIN TO REMOVE", "TOCA OTRA VEZ PARA QUITAR") : Lang.t("SURE? TAP AGAIN", "¿SEGURO? TOCA OTRA VEZ");
+                    if (gridStatus < 0)
+                        return Lang.t("COULD NOT SAVE", "NO SE PUDO GUARDAR");
+                    if (gridStatus === 1)
+                        return Lang.t("✓ VERIFIED", "✓ VERIFICADA") + count;
+                    if (gridStatus === 2)
+                        return Lang.t("CHANGED · VERIFY", "CAMBIÓ · VERIFICAR") + count;
+                    return Lang.t("MARK VERIFIED", "MARCAR VERIFICADA") + count;
+                }
+
+                onTapped: {
+                    if (!panel.confirming) {
+                        panel.confirming = true;
+                        confirmTimer.restart();
+                        return;
+                    }
+                    panel.confirming = false;
+                    verifyControl.value = gridStatus === 1 ? -1 : 1;
+                    // the track itself is stored too
+                    panel.changed();
+                }
             }
             PulseKey {
                 Layout.fillWidth: false

@@ -1,6 +1,9 @@
 #include "mixer/beateditor.h"
 
 #include <QDataStream>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <cmath>
 
@@ -40,7 +43,8 @@ class BeatEditorTest : public BaseSignalPathTest {
                 // the fixture does not own the manager through a shared pointer
                 std::shared_ptr<EffectsManager>(
                         m_pEffectsManager.get(), [](EffectsManager*) {}),
-                [this](const TrackPointer& pTrack) { m_saved.push_back(pTrack); });
+                [this](const TrackPointer& pTrack) { m_saved.push_back(pTrack); },
+                verifiedPath());
         const QString path = m_directory.filePath(QStringLiteral("silence.wav"));
         writeSilence(path);
         m_pTrack = Track::newTemporary(path);
@@ -55,6 +59,42 @@ class BeatEditorTest : public BaseSignalPathTest {
     void TearDown() override {
         m_pBeatEditor.reset();
         BaseSignalPathTest::TearDown();
+    }
+
+    QString verifiedPath() const {
+        return m_directory.filePath(QStringLiteral("grids/verified.json"));
+    }
+
+    // as the app does when it starts again
+    void restartBeatEditor() {
+        m_pBeatEditor.reset();
+        m_pBeatEditor = std::make_unique<BeatEditor>(
+                std::shared_ptr<EffectsManager>(
+                        m_pEffectsManager.get(), [](EffectsManager*) {}),
+                [this](const TrackPointer& pTrack) { m_saved.push_back(pTrack); },
+                verifiedPath());
+    }
+
+    QByteArray verifiedFile() const {
+        QFile file(verifiedPath());
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+
+    QJsonObject verifiedEntry() const {
+        const QJsonArray tracks = QJsonDocument::fromJson(verifiedFile())
+                                          .object()
+                                          .value(QStringLiteral("tracks"))
+                                          .toArray();
+        EXPECT_EQ(1, tracks.size());
+        return tracks.isEmpty() ? QJsonObject() : tracks[0].toObject();
+    }
+
+    static double verifiedCount() {
+        return ControlObject::get(ConfigKey("[NdBeatEdit]", "verified_count"));
+    }
+
+    QString currentBeats() const {
+        return QString::fromLatin1(m_pTrack->getBeats()->toByteArray().toBase64());
     }
 
     void set(const QString& item, double value) {
@@ -177,4 +217,78 @@ TEST_F(BeatEditorTest, theMetronomeClicksOnlyWhileItIsOn) {
     set("beatedit_metronome", 1);
     level();
     EXPECT_GT(m_peak, 0.4);
+}
+
+TEST_F(BeatEditorTest, aGridChangedAndVerifiedKeepsWhatItWasBefore) {
+    const QString original = currentBeats();
+    set("beatedit_numbers", 1); // the editor opens
+    EXPECT_EQ(0, get("beatedit_verified"));
+    EXPECT_TRUE(verifiedEntry().value("verified").isNull());
+    EXPECT_EQ(original, verifiedEntry().value("reference").toObject().value("beats").toString());
+
+    set("beatedit_shift", 300);
+    set("beatedit_verify", 1);
+    EXPECT_EQ(1, get("beatedit_verified"));
+    EXPECT_EQ(1, verifiedCount());
+    const QJsonObject entry = verifiedEntry();
+    EXPECT_EQ(original, entry.value("reference").toObject().value("beats").toString());
+    EXPECT_EQ(currentBeats(), entry.value("verified").toObject().value("beats").toString());
+    EXPECT_TRUE(entry.value("changed").toBool());
+    EXPECT_NEAR(120, entry.value("verified").toObject().value("bpm").toDouble(), 0.001);
+    EXPECT_NEAR(1300.0 / 44.1,
+            entry.value("verified").toObject().value("first_marker_ms").toDouble(),
+            0.1);
+    EXPECT_EQ(QStringLiteral("silence.wav"), entry.value("file").toString());
+
+    // moved again after verifying
+    set("beatedit_shift", 100);
+    set("beatedit_save", 1);
+    EXPECT_EQ(2, get("beatedit_verified"));
+    set("beatedit_verify", 1);
+    EXPECT_EQ(1, get("beatedit_verified"));
+    EXPECT_EQ(1, verifiedCount());
+
+    // another bar line is another grid
+    set("beats_bar_shift_later", 1);
+    set("beats_bar_shift_later", 0);
+    ProcessBuffer();
+    set("beatedit_save", 0);
+    set("beatedit_save", 1);
+    EXPECT_EQ(2, get("beatedit_verified"));
+
+    // after a restart the first grid is still the reference
+    restartBeatEditor();
+    EXPECT_EQ(1, verifiedCount());
+    set("beatedit_numbers", 1);
+    EXPECT_EQ(original, verifiedEntry().value("reference").toObject().value("beats").toString());
+
+    set("beatedit_verify", -1);
+    EXPECT_EQ(0, get("beatedit_verified"));
+    EXPECT_EQ(0, verifiedCount());
+    EXPECT_EQ(original, verifiedEntry().value("reference").toObject().value("beats").toString());
+}
+
+TEST_F(BeatEditorTest, aGridVerifiedAsItWasAlsoCounts) {
+    set("beatedit_numbers", 1);
+    set("beatedit_verify", 1);
+    EXPECT_EQ(1, verifiedCount());
+    EXPECT_FALSE(verifiedEntry().value("changed").toBool());
+    // the same request twice changes nothing
+    set("beatedit_verify", 1);
+    EXPECT_EQ(1, verifiedCount());
+}
+
+TEST_F(BeatEditorTest, aFileThatCannotBeUnderstoodIsLeftAlone) {
+    QDir().mkpath(m_directory.filePath(QStringLiteral("grids")));
+    {
+        QFile file(verifiedPath());
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+        file.write("{ half a fi");
+    }
+    set("beatedit_numbers", 1);
+    EXPECT_EQ(-1, get("beatedit_verified"));
+    set("beatedit_verify", 1);
+    EXPECT_EQ(-1, get("beatedit_verified"));
+    set("beatedit_verify", -1);
+    EXPECT_EQ(QByteArray("{ half a fi"), verifiedFile());
 }
