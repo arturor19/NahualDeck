@@ -1,6 +1,12 @@
 #include "qml/qmlapplicationproxy.h"
 
+#include "mixer/padsamples.h"
+
 #include <QDir>
+#if defined(Q_OS_ANDROID)
+#include <QJniObject>
+#include <QtCore/private/qandroidextras_p.h>
+#endif
 
 #include "config.h"
 #include "controllers/keyboard/keyboardeventfilter.h"
@@ -186,6 +192,45 @@ void QmlApplicationProxy::reloadSkin() {
     if (s_reloadCallback) {
         s_reloadCallback();
     }
+}
+
+bool QmlApplicationProxy::isMidiDeviceConnected(const QString& namePart) const {
+#if defined(Q_OS_ANDROID)
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticMethod<jboolean>("org/mixxx/MixxxMidi",
+            "hasDevice",
+            "(Landroid/content/Context;Ljava/lang/String;)Z",
+            context.object<jobject>(),
+            QJniObject::fromString(namePart).object<jstring>());
+#else
+    Q_UNUSED(namePart);
+    return false;
+#endif
+}
+
+bool QmlApplicationProxy::isUsbDeviceConnected(int vendorId, int productId) const {
+#if defined(Q_OS_ANDROID)
+    QJniObject context = QNativeInterface::QAndroidApplication::context();
+    return QJniObject::callStaticMethod<jboolean>("org/mixxx/UsbPermission",
+            "hasDevice",
+            "(Landroid/content/Context;II)Z",
+            context.object<jobject>(),
+            static_cast<jint>(vendorId),
+            static_cast<jint>(productId));
+#else
+    Q_UNUSED(vendorId);
+    Q_UNUSED(productId);
+    return false;
+#endif
+}
+
+QUrl QmlApplicationProxy::importSample(const QUrl& source) const {
+    if (!s_pConfig || !source.isLocalFile()) {
+        return QUrl();
+    }
+    const QString copy =
+            PadSamples::importFile(s_pConfig->getSettingsPath(), source.toLocalFile());
+    return copy.isEmpty() ? QUrl() : QUrl::fromLocalFile(copy);
 }
 
 QmlApplicationProxy* QmlApplicationProxy::create(

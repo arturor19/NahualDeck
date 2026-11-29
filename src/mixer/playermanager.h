@@ -80,6 +80,8 @@ class PlayerManager : public PlayerManagerInterface {
 
     // Load samplers from samplers.xml file in config directory
     void loadSamplers();
+    // writes the same file that is written on exit
+    void saveSamplers();
 
     // Add a PreviewDeck to the PlayerManager
     void addPreviewDeck();

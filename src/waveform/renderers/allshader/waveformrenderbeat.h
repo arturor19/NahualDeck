@@ -48,6 +48,14 @@ class allshader::WaveformRenderBeat final
     rendergraph::GeometryNode* m_pBarNode{nullptr};
     // Kick drum marks: onsets of the low band, found once per waveform
     rendergraph::GeometryNode* m_pKickNode{nullptr};
+    // Beat numbers of the beat grid editor: a dark box per beat and a digit made of
+    // rectangles, red for the first beat of the bar
+    rendergraph::GeometryNode* m_pNumberBoxNode{nullptr};
+    rendergraph::GeometryNode* m_pNumberNode{nullptr};
+    rendergraph::GeometryNode* m_pFirstNumberNode{nullptr};
+    std::unique_ptr<ControlProxy> m_pShowNumbers;
+    std::unique_ptr<ControlProxy> m_pPreview;
+    bool m_editorControlsResolved{false};
     ConstWaveformPointer m_pKickWaveform;
     int m_kickWaveformSize{0};
     std::vector<double> m_kickFrames;
@@ -61,6 +69,14 @@ class allshader::WaveformRenderBeat final
             float devicePixelRatio);
 
     bool preprocessInner();
+    /// Frames the beat lines are drawn away from where they are (beat grid editor)
+    double previewFrames();
+    void clearNumbers();
+    void updateNumberNodes(::WaveformRendererAbstract::PositionSource positionType,
+            mixxx::audio::FramePos startPosition,
+            mixxx::audio::FramePos endPosition,
+            double previewOffset,
+            float devicePixelRatio);
 
     DISALLOW_COPY_AND_ASSIGN(WaveformRenderBeat);
 };

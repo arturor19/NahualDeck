@@ -17,6 +17,7 @@
 #include "controllers/scripting/controllerscriptenginebase.h"
 #include "database/mixxxdb.h"
 #include "effects/effectsmanager.h"
+#include "effects/padfx.h"
 #include "engine/enginemixer.h"
 #ifdef __RUBBERBAND__
 #include "engine/bufferscalers/rubberbandworkerpool.h"
@@ -28,6 +29,8 @@
 #include "library/overviewcache.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
+#include "mixer/beateditor.h"
+#include "mixer/padsamples.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "moc_coreservices.cpp"
@@ -78,7 +81,7 @@ namespace {
 const mixxx::Logger kLogger("CoreServices");
 constexpr int kMicrophoneCount = 4;
 constexpr int kAuxiliaryCount = 4;
-constexpr int kSamplerCount = 4;
+constexpr int kSamplerCount = 8; // the bank of the SAMPLER pads (PadSamples)
 
 #define CLEAR_AND_CHECK_DELETED(x) clearHelper(x, #x);
 
@@ -546,6 +549,18 @@ void CoreServices::initialize() {
     m_pPlayerManager->addPreviewDeck();
 
     m_pEffectsManager->setup();
+    // needs the decks and the effect units
+    m_pPadFx = std::make_unique<PadFx>(m_pEffectsManager, pConfig);
+    m_pBeatEditor = std::make_unique<BeatEditor>(m_pEffectsManager,
+            [this](const TrackPointer& pTrack) {
+                // does nothing if the track has not changed
+                m_pTrackCollectionManager->saveTrack(pTrack);
+                getSettings()->save(); // the bar line is kept there
+            });
+    m_pPadSamples = std::make_unique<PadSamples>(
+            [pPlayerManager = m_pPlayerManager.get()]() {
+                pPlayerManager->saveSamplers();
+            });
 
 #ifdef __VINYLCONTROL__
     m_pVCManager->init();
@@ -937,6 +952,10 @@ void CoreServices::finalize() {
     // The player manager has to be deleted before the library to ensure
     // that all modified track metadata of loaded tracks is saved.
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting PlayerManager";
+    // releases what is held, while the decks and the effect units still exist
+    m_pPadFx.reset();
+    m_pPadSamples.reset();
+    m_pBeatEditor.reset();
     CLEAR_AND_CHECK_DELETED(m_pPlayerManager);
 
     // Delete the library after the view so there are no dangling pointers to

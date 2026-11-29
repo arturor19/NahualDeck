@@ -126,7 +126,9 @@ DlgPrefWaveform::DlgPrefWaveform(
     waveformTypeComboBox->model()->sort(0);
 
     // Populate zoom options.
-    for (int i = static_cast<int>(WaveformWidgetRenderer::s_waveformMinZoom);
+    // Whole steps only, starting at 1 (the stored index is zoom - 1): the closer
+    // magnification below 1 is reached with the mouse wheel or the zoom controls.
+    for (int i = 1;
             i <= static_cast<int>(WaveformWidgetRenderer::s_waveformMaxZoom);
             i++) {
         defaultZoomComboBox->addItem(QString::number(100 / static_cast<double>(i), 'f', 1) + " %");

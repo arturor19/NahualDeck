@@ -17,12 +17,19 @@ Item {
 
     required property string group
     property bool splitStemTracks: false
+    // above 0: this display has its own zoom and leaves the deck's alone
+    property real fixedZoom: 0
     readonly property int activeWaveformType: Mixxx.Config.waveformType === Mixxx.WaveformDisplay.Type.Simple || Mixxx.Config.waveformType === Mixxx.WaveformDisplay.Type.Filtered || Mixxx.Config.waveformType === Mixxx.WaveformDisplay.Type.HSV || Mixxx.Config.waveformType === Mixxx.WaveformDisplay.Type.RGB || Mixxx.Config.waveformType === Mixxx.WaveformDisplay.Type.Stacked ? Mixxx.Config.waveformType : Mixxx.WaveformDisplay.Type.RGB
     // Renderer factories are created once by QmlWaveformDisplay. Keep track
     // of the type that was used for the scene-graph stack so a change from
     // the legacy preferences dialog can recreate that stack explicitly.
     property int renderedWaveformType: -1
     readonly property string zoomGroup: Mixxx.Config.waveformZoomSynchronization ? "[Channel1]" : group
+
+    // how many audio frames a horizontal distance on this display covers
+    function framesForPixels(pixels) {
+        return pixels * waveformDisplay.audioSamplePerPixel;
+    }
 
     Connections {
         target: Mixxx.Config
@@ -55,7 +62,7 @@ Item {
         group: root.group
         options: Mixxx.Config.waveformOptions
         visible: Mixxx.Config.waveformEnabled
-        zoom: zoomControl.value
+        zoom: root.fixedZoom > 0 ? root.fixedZoom : zoomControl.value
 
         Behavior on zoom {
             SmoothedAnimation {
@@ -259,7 +266,7 @@ Item {
         key: "waveform_zoom"
 
         Component.onCompleted: {
-            if (group == root.group) {
+            if (group == root.group && root.fixedZoom <= 0) {
                 value = Mixxx.Config.waveformDefaultZoom
             }
         }

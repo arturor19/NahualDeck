@@ -1,0 +1,165 @@
+import "../Theme"
+import Mixxx 1.0 as Mixxx
+import QtQuick
+import QtQuick.Layouts
+
+/// Two-channel touch mixer: gain, equalizer and effect knobs on the outer sides, the volume faders
+/// in the middle with all the height there is, the two level meters between them, the crossfader at
+/// the bottom.
+Rectangle {
+    id: root
+
+    required property color accent1
+    required property color accent2
+    required property color brand
+    // same distance above the controls (to the frame) and below them (to the line)
+    readonly property real rowMargin: 8
+
+    border.color: "#333c47"
+    border.width: 1
+    color: "#14181e"
+    radius: 14
+
+    // The four columns have the same width. The knobs are spread with one and the same gap:
+    // frame to GAIN, between knobs, and from the last one (FX) to the line above the crossfader.
+    component EqSide: Item {
+        id: side
+
+        required property string channel
+        required property color accent
+        readonly property string eqGroup: "[EqualizerRack1_" + channel + "_Effect1]"
+        required property bool clipping
+        // smaller on a screen too short for five knobs of the usual size
+        readonly property real knobSize: Math.min(34, (height + 2 * root.rowMargin - 24) / 5)
+        // the space between the frame and the line also counts the margins around the row
+        readonly property real gap: (height + 2 * root.rowMargin - 5 * knobSize) / 6
+        // the deck's quick effect (the "Filter" knob of the classic view)
+        readonly property string fxGroup: "[QuickEffectRack1_" + channel + "]"
+
+        Mixxx.ControlProxy {
+            id: fxEnabled
+
+            group: side.fxGroup
+            key: "enabled"
+        }
+
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+
+        Repeater {
+            model: [
+                {"letter": "GAIN", "key": "pregain"},
+                {"letter": "H", "key": "parameter3"},
+                {"letter": "M", "key": "parameter2"},
+                {"letter": "L", "key": "parameter1"},
+                {"letter": "FX", "key": "super1"}
+            ]
+
+            NKnob {
+                id: knob
+
+                required property var modelData
+                required property int index
+                readonly property bool isFx: modelData.letter === "FX"
+                readonly property bool isGain: modelData.key === "pregain"
+
+                // red: the deck clips, and this is the knob to turn down
+                accent: isFx ? root.brand : isGain && side.clipping ? "#ff4d57" : side.accent
+                group: isFx ? side.fxGroup : isGain ? side.channel : side.eqGroup
+                height: side.knobSize
+                key: modelData.key
+                letter: modelData.letter
+                width: side.knobSize
+                x: Math.round((side.width - width) / 2)
+                y: Math.round(side.gap * (index + 1) + side.knobSize * index - root.rowMargin)
+                // dimmed while the effect is switched off; moving the knob switches it on
+                opacity: isFx && fxEnabled.value <= 0 ? 0.4 : 1
+
+                onTurned: {
+                    if (knob.isFx && fxEnabled.value <= 0)
+                        fxEnabled.value = 1;
+                }
+            }
+        }
+    }
+    component LevelMeter: NLevelMeter {
+        Layout.bottomMargin: 4
+        Layout.fillHeight: true
+        Layout.preferredWidth: 6
+        Layout.topMargin: 4
+    }
+    component Volume: NFader {
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        fill: true
+        handleLength: 40
+        handleWidth: 28
+        key: "volume"
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.bottomMargin: 6
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
+        anchors.topMargin: root.rowMargin
+        spacing: root.rowMargin
+
+        RowLayout {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            spacing: 0
+
+            EqSide {
+                accent: root.accent1
+                channel: "[Channel1]"
+                clipping: meter1.clipping
+            }
+            Volume {
+                accent: root.accent1
+                group: "[Channel1]"
+            }
+            // side by side, to compare the two decks at a glance
+            LevelMeter {
+                id: meter1
+
+                accent: root.accent1
+                group: "[Channel1]"
+            }
+            LevelMeter {
+                id: meter2
+
+                Layout.leftMargin: 3
+                accent: root.accent2
+                group: "[Channel2]"
+            }
+            Volume {
+                accent: root.accent2
+                group: "[Channel2]"
+            }
+            EqSide {
+                accent: root.accent2
+                channel: "[Channel2]"
+                clipping: meter2.clipping
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: "#333c47"
+        }
+        NFader {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 38
+            accent: root.brand
+            centerMark: true
+            group: "[Master]"
+            handleLength: 46
+            key: "crossfader"
+            orientation: Qt.Horizontal
+            resetOnDoubleTap: true
+        }
+    }
+}

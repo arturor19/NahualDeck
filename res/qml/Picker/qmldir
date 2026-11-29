@@ -1,1 +1,3 @@
 singleton PickerState 1.0 PickerState.qml
+singleton PadFxState 1.0 PadFxState.qml
+singleton BeatEditState 1.0 BeatEditState.qml

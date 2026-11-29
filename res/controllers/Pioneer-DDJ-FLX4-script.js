@@ -271,7 +271,7 @@ PioneerDDJFLX4.init = function() {
         engine.softTakeover("[EffectRack1_EffectUnit" + u + "]", "mix", true);
     }
 
-    const samplerCount = 16;
+    const samplerCount = 8; // one bank, played by the pads of both decks
     if (engine.getValue("[App]", "num_samplers") < samplerCount) {
         engine.setValue("[App]", "num_samplers", samplerCount);
     }
@@ -804,38 +804,24 @@ PioneerDDJFLX4.decreaseBeatjumpSizes = function(_channel, control, value, _statu
 
 PioneerDDJFLX4.samplerPlayOutputCallbackFunction = function(value, group, _control) {
     if (value === 1) {
-        const curPad = group.match(script.samplerRegEx)[1];
-        let deckIndex = 0;
-        let padIndex = 0;
-
-        if (curPad >=1 && curPad <= 4) {
-            deckIndex = 0;
-            padIndex = curPad - 1;
-        } else if (curPad >=5 && curPad <= 8) {
-            deckIndex = 2;
-            padIndex = curPad - 5;
-        } else if (curPad >=9 && curPad <= 12) {
-            deckIndex = 0;
-            padIndex = curPad - 5;
-        } else if (curPad >=13 && curPad <= 16) {
-            deckIndex = 2;
-            padIndex = curPad - 9;
+        const padIndex = Number(group.match(script.samplerRegEx)[1]) - 1;
+        if (padIndex > 7) {
+            return;
         }
-
-        PioneerDDJFLX4.startSamplerBlink(
-            0x97 + deckIndex,
-            0x30 + padIndex,
-            group);
+        // the same pad blinks on both decks
+        PioneerDDJFLX4.startSamplerBlink(0x97, 0x30 + padIndex, group);
+        PioneerDDJFLX4.startSamplerBlink(0x99, 0x30 + padIndex, group);
     }
 };
 
 PioneerDDJFLX4.padModeKeyPressed = function(_channel, _control, value, _status, _group) {
     const deck = (_status === 0x90 ? PioneerDDJFLX4.lights.deck1 : PioneerDDJFLX4.lights.deck2);
 
-    // Tell the Android UI which tab to show (1 = Loop, 2 = Beat Jump, 3 = CUE). The control
+    // Tell the Android UI which pad mode to show (1 = Loop, 2 = Beat Jump, 3 = CUE,
+    // 4 = Key Shift, 5 = Keyboard, 6 = Pad FX 1, 7 = Pad FX 2, 8 = Sampler). The control
     // only exists in that UI: without it the call is harmless.
     if (value !== 0) {
-        const tabForPad = {0x6D: 1, 0x20: 2, 0x1B: 3}[_control];
+        const tabForPad = {0x6D: 1, 0x20: 2, 0x1B: 3, 0x6F: 4, 0x69: 5, 0x1E: 6, 0x6B: 7, 0x22: 8}[_control];
         if (tabForPad !== undefined && PioneerDDJFLX4.hasFxPicker()) {
             const tabControl = "pad_tab_" + (_status === 0x90 ? 1 : 2);
             engine.setValue("[Skin]", tabControl, 0); // so pressing the same mode again still notifies
@@ -864,18 +850,20 @@ PioneerDDJFLX4.padModeKeyPressed = function(_channel, _control, value, _status, 
 
 PioneerDDJFLX4.samplerPadPressed = function(_channel, _control, value, _status, group) {
     if (engine.getValue(group, "track_loaded")) {
-        engine.setValue(group, "cue_gotoandplay", value);
+        engine.setValue(group, "start_play", value); // always from the beginning
+    } else if (PioneerDDJFLX4.hasFxPicker()) {
+        // NahualDeck screens: choose the audio of this pad there
+        if (value) {
+            engine.setValue("[NdSamples]", "pick", Number(group.match(script.samplerRegEx)[1]));
+        }
     } else {
         engine.setValue(group, "LoadSelectedTrack", value);
     }
 };
 
+// SHIFT + pad only stops: a sample cannot be removed by accident from the controller
 PioneerDDJFLX4.samplerPadShiftPressed = function(_channel, _control, value, _status, group) {
-    if (engine.getValue(group, "play")) {
-        engine.setValue(group, "cue_gotoandstop", value);
-    } else if (engine.getValue(group, "track_loaded")) {
-        engine.setValue(group, "eject", value);
-    }
+    engine.setValue(group, "start_stop", value);
 };
 
 PioneerDDJFLX4.startSamplerBlink = function(channel, control, group) {

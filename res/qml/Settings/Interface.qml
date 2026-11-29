@@ -4,6 +4,8 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import Mixxx 1.0 as Mixxx
 import "." as Setting
+import "../Lang"
+import "../Nahual" as Nahual
 import "../Deck" as DeckComponents
 import "." as SettingComponents
 import ".." as Skin
@@ -194,6 +196,36 @@ Category {
                 anchors.topMargin: 20
                 spacing: 0
 
+                // NahualDeck screens: applies at once, no need to save
+                RowLayout {
+                    Layout.bottomMargin: 12
+                    Layout.leftMargin: 14
+                    spacing: 10
+
+                    Text {
+                        color: Theme.white
+                        font.bold: true
+                        font.pixelSize: 13
+                        text: Lang.t("Language", "Idioma")
+                    }
+                    Repeater {
+                        model: ["English", "Español"]
+
+                        Nahual.NButton {
+                            required property int index
+                            required property string modelData
+
+                            Layout.preferredHeight: 36
+                            Layout.preferredWidth: 104
+                            accent: "#62bfa9"
+                            glow: Lang.index === index
+                            lit: Lang.index === index
+                            text: modelData
+
+                            onTapped: Lang.index = index
+                        }
+                    }
+                }
                 RowLayout {
                     id: theme
 

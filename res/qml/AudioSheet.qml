@@ -1,3 +1,4 @@
+import "Lang"
 import "Theme"
 import Mixxx 1.0 as Mixxx
 import QtQuick
@@ -75,11 +76,11 @@ Popup {
         case "jack":
             return qsTr("🎧 Jack 3.5 mm");
         case "speaker":
-            return qsTr("📱 Bocina del celular");
+            return Lang.t("📱 Phone speaker", "📱 Bocina del celular");
         case "hdmi":
             return qsTr("📺 HDMI");
         default:
-            return qsTr("🔈 Salida");
+            return Lang.t("🔈 Output", "🔈 Salida");
         }
     }
     // Two roles can share a device only if it has 4 channels (main 1-2, headphones 3-4).
@@ -186,7 +187,7 @@ Popup {
 
             OutputChip {
                 accent: role.accent
-                kind: qsTr("— Ninguno")
+                kind: Lang.t("— None", "— Ninguno")
                 selected: role.current === ""
                 visible: role.allowNone
 
@@ -385,8 +386,8 @@ Popup {
                 OutputChip {
                     Layout.preferredWidth: 200
                     accent: "#3fd68f"
-                    kind: qsTr("⚡ Automático")
-                    label: qsTr("Sigue lo que conectes")
+                    kind: Lang.t("⚡ Automatic", "⚡ Automático")
+                    label: Lang.t("Follows what you plug in", "Sigue lo que conectes")
                     selected: root.autoRouting
 
                     onClicked: Mixxx.SoundManager.applyAutoRouting()
@@ -395,7 +396,7 @@ Popup {
                     Layout.preferredWidth: 200
                     accent: Theme.blue
                     kind: qsTr("🎛 Manual")
-                    label: qsTr("Tú eliges las salidas")
+                    label: Lang.t("You pick the outputs", "Tú eliges las salidas")
                     selected: !root.autoRouting
 
                     onClicked: {
@@ -408,21 +409,21 @@ Popup {
                 Layout.fillWidth: true
                 color: Theme.lightGray2
                 font.pixelSize: 12
-                text: root.autoRouting ? qsTr("Al conectar un DDJ-FLX4, una tarjeta USB o audífonos, Mixxx elige solo dónde suena el master y dónde el monitoreo.") : qsTr("Elige abajo una salida para el master y otra para los audífonos. Pulsa Automático para volver a que Mixxx decida.")
+                text: root.autoRouting ? Lang.t("When you plug in a DDJ-FLX4, a USB sound card or headphones, Mixxx picks where the master and the cue are heard.", "Al conectar un DDJ-FLX4, una tarjeta USB o audífonos, Mixxx elige solo dónde suena el master y dónde el monitoreo.") : Lang.t("Pick below one output for the master and another for the headphones. Tap Automatic to let Mixxx decide again.", "Elige abajo una salida para el master y otra para los audífonos. Pulsa Automático para volver a que Mixxx decida.")
                 wrapMode: Text.WordWrap
             }
             Text {
                 Layout.fillWidth: true
                 color: "#ffb84d"
                 font.pixelSize: 12
-                text: qsTr("No se detectaron salidas de audio.")
+                text: Lang.t("No audio outputs found.", "No se detectaron salidas de audio.")
                 visible: root.choices.length === 0
             }
             RoleRow {
                 accent: Theme.blue
                 current: root.mainName
                 otherName: root.headName
-                title: qsTr("🔊  Master (lo que escucha el público)")
+                title: Lang.t("🔊  Master (what the crowd hears)", "🔊  Master (lo que escucha el público)")
 
                 onPicked: name => Mixxx.SoundManager.setSimpleRouting(name, root.headName)
             }
@@ -431,7 +432,7 @@ Popup {
                 allowNone: true
                 current: root.headName
                 otherName: root.mainName
-                title: qsTr("🎧  Auriculares (monitoreo / cue)")
+                title: Lang.t("🎧  Headphones (monitor / cue)", "🎧  Auriculares (monitoreo / cue)")
 
                 onPicked: name => Mixxx.SoundManager.setSimpleRouting(root.mainName, name)
             }
@@ -445,7 +446,7 @@ Popup {
                 color: "white"
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
-                text: qsTr("🎚  Calidad del audio")
+                text: Lang.t("🎚  Audio quality", "🎚  Calidad del audio")
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -455,13 +456,13 @@ Popup {
                     Layout.preferredWidth: 90
                     color: Theme.lightGray2
                     font.pixelSize: 13
-                    text: qsTr("Frecuencia")
+                    text: Lang.t("Sample rate", "Frecuencia")
                 }
                 OutputChip {
                     Layout.preferredWidth: 130
                     accent: Theme.blue
                     kind: qsTr("Auto")
-                    label: qsTr("La del dispositivo")
+                    label: Lang.t("Device default", "La del dispositivo")
                     selected: root.sampleRatePref === 0
 
                     onClicked: {
@@ -506,7 +507,7 @@ Popup {
                     Layout.preferredWidth: 130
                     accent: "#3fd68f"
                     kind: qsTr("23 ms")
-                    label: qsTr("Menos retraso")
+                    label: Lang.t("Less delay", "Menos retraso")
                     selected: root.bufferIndex === 5
 
                     onClicked: {
@@ -518,7 +519,7 @@ Popup {
                     Layout.preferredWidth: 130
                     accent: "#3fd68f"
                     kind: qsTr("46 ms")
-                    label: qsTr("Equilibrado")
+                    label: Lang.t("Balanced", "Equilibrado")
                     selected: root.bufferIndex === 6
 
                     onClicked: {
@@ -530,7 +531,7 @@ Popup {
                     Layout.preferredWidth: 130
                     accent: "#3fd68f"
                     kind: qsTr("93 ms")
-                    label: qsTr("Menos cortes")
+                    label: Lang.t("Fewer dropouts", "Menos cortes")
                     selected: root.bufferIndex === 7
 
                     onClicked: {
@@ -543,7 +544,7 @@ Popup {
                 Layout.fillWidth: true
                 color: Theme.lightGray2
                 font.pixelSize: 12
-                text: qsTr("Más buffer = menos cortes pero más retraso al tocar. Cambiar cualquiera reabre el audio (unos segundos sin sonido).")
+                text: Lang.t("Bigger buffer = fewer dropouts but more delay. Changing either one reopens the audio (a few seconds of silence).", "Más buffer = menos cortes pero más retraso al tocar. Cambiar cualquiera reabre el audio (unos segundos sin sonido).")
                 wrapMode: Text.WordWrap
             }
 
@@ -556,20 +557,20 @@ Popup {
                 Layout.fillWidth: true
                 color: Theme.lightGray2
                 font.pixelSize: 12
-                text: qsTr("Alineación: el USB llega más tarde que el jack. Retrasa los audífonos hasta que suenen parejos con el master.")
+                text: Lang.t("Alignment: USB arrives later than the jack. Delay the headphones until they sound in time with the master.", "Alineación: el USB llega más tarde que el jack. Retrasa los audífonos hasta que suenen parejos con el master.")
                 wrapMode: Text.WordWrap
             }
             DelayRow {
                 accent: "#3fd68f"
                 ctrlKey: "headDelay"
-                subtitle: qsTr("Súbelo si los audífonos se escuchan ANTES que el master")
-                title: qsTr("🎧  Retraso de audífonos")
+                subtitle: Lang.t("Raise it if the headphones are heard BEFORE the master", "Súbelo si los audífonos se escuchan ANTES que el master")
+                title: Lang.t("🎧  Headphone delay", "🎧  Retraso de audífonos")
             }
             DelayRow {
                 accent: "#ff8a3d"
                 ctrlKey: "delay"
-                subtitle: qsTr("Para alinear el master con otra salida más lenta")
-                title: qsTr("🔊  Retraso del master")
+                subtitle: Lang.t("To line up the master with a slower output", "Para alinear el master con otra salida más lenta")
+                title: Lang.t("🔊  Master delay", "🔊  Retraso del master")
             }
         }
     }

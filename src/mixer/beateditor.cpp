@@ -1,0 +1,132 @@
+#include "mixer/beateditor.h"
+
+#include <QtDebug>
+
+#include "control/controlobject.h"
+#include "effects/backends/effectmanifest.h"
+#include "effects/backends/effectsbackendmanager.h"
+#include "effects/effectchain.h"
+#include "effects/effectslot.h"
+#include "effects/effectsmanager.h"
+#include "mixer/playerinfo.h"
+#include "moc_beateditor.cpp"
+#include "track/beats.h"
+#include "track/track.h"
+
+namespace {
+
+constexpr int kMetronomeSlot = 1; // second slot, PAD FX uses the first
+const QString kMetronomeId = QStringLiteral("org.mixxx.effects.metronome");
+
+QString deckGroup(int deckIndex) {
+    return QStringLiteral("[Channel%1]").arg(deckIndex + 1);
+}
+
+// ControlObject::set (not the object's own set) so that the owner of the control notices
+void setControl(const QString& group, const QString& item, double value) {
+    ControlObject::set(ConfigKey(group, item), value);
+}
+
+} // namespace
+
+BeatEditor::BeatEditor(std::shared_ptr<EffectsManager> pEffectsManager,
+        std::function<void(const TrackPointer&)> saveTrack,
+        QObject* pParent)
+        : QObject(pParent),
+          m_pEffectsManager(std::move(pEffectsManager)),
+          m_save(std::move(saveTrack)) {
+    for (int deckIndex = 0; deckIndex < kNumDecks; ++deckIndex) {
+        Deck& deck = m_decks[deckIndex];
+        const auto create = [deckIndex](const QString& item) {
+            // writing the same number twice has to be noticed both times
+            return std::make_unique<ControlObject>(
+                    ConfigKey(deckGroup(deckIndex), item), false);
+        };
+        deck.pNumbers = create(QStringLiteral("beatedit_numbers"));
+        deck.pPreview = create(QStringLiteral("beatedit_preview"));
+        deck.pShift = create(QStringLiteral("beatedit_shift"));
+        deck.pSave = create(QStringLiteral("beatedit_save"));
+        deck.pMetronome = create(QStringLiteral("beatedit_metronome"));
+        connect(deck.pShift.get(),
+                &ControlObject::valueChanged,
+                this,
+                [this, deckIndex](double frames) { shift(deckIndex, frames); });
+        connect(deck.pSave.get(),
+                &ControlObject::valueChanged,
+                this,
+                [this, deckIndex](double value) {
+                    if (value > 0) {
+                        save(deckIndex);
+                    }
+                });
+        connect(deck.pMetronome.get(),
+                &ControlObject::valueChanged,
+                this,
+                [this, deckIndex](double value) { setMetronome(deckIndex, value > 0); });
+    }
+}
+
+BeatEditor::~BeatEditor() {
+    // the state of the effect units is saved on exit: do not leave the click on
+    for (int deckIndex = 0; deckIndex < kNumDecks; ++deckIndex) {
+        if (m_decks[deckIndex].pMetronome->toBool()) {
+            setMetronome(deckIndex, false);
+        }
+    }
+}
+
+void BeatEditor::shift(int deckIndex, double frames) {
+    const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(deckGroup(deckIndex));
+    const mixxx::BeatsPointer pBeats = pTrack ? pTrack->getBeats() : nullptr;
+    if (pBeats && frames != 0) {
+        const auto moved = pBeats->tryTranslate(frames);
+        if (moved) {
+            pTrack->trySetBeats(*moved); // refused while the BPM is locked
+        }
+    }
+    m_decks[deckIndex].pPreview->set(0);
+}
+
+void BeatEditor::save(int deckIndex) {
+    const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(deckGroup(deckIndex));
+    if (pTrack && m_save) {
+        m_save(pTrack);
+    }
+}
+
+void BeatEditor::setMetronome(int deckIndex, bool on) {
+    const int unitNumber = deckIndex + 3;
+    const QString unit = QStringLiteral("[EffectRack1_EffectUnit%1]").arg(unitNumber);
+    const QString slot = QStringLiteral("[EffectRack1_EffectUnit%1_Effect%2]")
+                                 .arg(unitNumber)
+                                 .arg(kMetronomeSlot + 1);
+    if (!on) {
+        setControl(slot, QStringLiteral("enabled"), 0);
+        return;
+    }
+    const auto pChain = m_pEffectsManager->getStandardEffectChain(unitNumber - 1);
+    const auto pSlot = pChain ? pChain->getEffectSlot(kMetronomeSlot) : nullptr;
+    const auto pManifest = m_pEffectsManager->getBackendManager()->getManifest(
+            kMetronomeId, EffectBackendType::BuiltIn);
+    if (!pSlot || !pManifest) {
+        qWarning() << "BeatEditor: the metronome is not available";
+        return;
+    }
+    if (!pSlot->getManifest() || pSlot->getManifest()->uniqueId() != pManifest->uniqueId()) {
+        setControl(slot, QStringLiteral("enabled"), 0);
+        pSlot->loadEffectWithDefaults(pManifest);
+    }
+    setControl(unit, QStringLiteral("mix_mode"), 0); // dry/wet
+    setControl(unit, QStringLiteral("mix"), 1);
+    setControl(unit, QStringLiteral("enabled"), 1);
+    // only this deck goes through the unit
+    for (int other = 0; other < kNumDecks; ++other) {
+        setControl(unit,
+                QStringLiteral("group_%1_enable").arg(deckGroup(other)),
+                other == deckIndex ? 1 : 0);
+    }
+    for (const auto& output : {QStringLiteral("[Master]"), QStringLiteral("[Headphone]")}) {
+        setControl(unit, QStringLiteral("group_%1_enable").arg(output), 0);
+    }
+    setControl(slot, QStringLiteral("enabled"), 1);
+}

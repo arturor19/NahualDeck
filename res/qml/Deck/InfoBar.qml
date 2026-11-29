@@ -1,3 +1,4 @@
+import "../Lang"
 import ".." as Skin
 import Mixxx 1.0 as Mixxx
 import Qt5Compat.GraphicalEffects
@@ -421,7 +422,7 @@ Rectangle {
             color: parent.bpm > 0 ? "white" : "#ff8a3d"
             font.bold: true
             font.pixelSize: 14
-            text: parent.bpm > 0 ? qsTr("%1 BPM").arg(parent.bpm.toFixed(1)) : qsTr("SIN BPM")
+            text: parent.bpm > 0 ? qsTr("%1 BPM").arg(parent.bpm.toFixed(1)) : Lang.t("NO BPM", "SIN BPM")
         }
     }
 

@@ -14,6 +14,7 @@
 #include "library/libraryview.h"
 #include "mixer/playermanager.h"
 #include "moc_librarycontrol.cpp"
+#include "track/keyutils.h"
 #include "util/cmdlineargs.h"
 #include "widget/wlibrary.h"
 #include "widget/wlibrarysidebar.h"
@@ -87,6 +88,66 @@ void LoadToGroupController::slotLoadToGroupAndPlay(double v) {
     }
 }
 
+void LibraryControl::addQuickFilter(const QString& key, std::function<QString()> query) {
+    auto pControl = std::make_unique<ControlPushButton>(ConfigKey("[Library]", key));
+    connect(pControl.get(),
+            &ControlObject::valueChanged,
+            this,
+            [this, query = std::move(query)](double value) {
+                if (value <= 0) {
+                    return;
+                }
+                // a null string means "nothing to search for"; an empty one shows all
+                const QString text = query();
+                if (!text.isNull()) {
+                    m_pLibrary->searchTracksInCollection(text);
+                }
+            });
+    m_quickFilters.push_back(std::move(pControl));
+}
+
+// static
+// Tracks that can be mixed into `deck`: tempo within 4 % of what the other deck is playing
+// now (or of this deck if the other one is empty) and, if known, a compatible key.
+QString LibraryControl::suggestionQuery(int deck) {
+    for (const int reference : {deck == 1 ? 2 : 1, deck}) {
+        const QString group = QStringLiteral("[Channel%1]").arg(reference);
+        const double bpm = ControlObject::get(ConfigKey(group, "visual_bpm"));
+        if (bpm <= 0) {
+            continue;
+        }
+        QString query = QStringLiteral("bpm:%1-%2")
+                                .arg(QString::number(bpm * 0.96, 'f', 1),
+                                        QString::number(bpm * 1.04, 'f', 1));
+        const int keyId = static_cast<int>(ControlObject::get(ConfigKey(group, "key")));
+        if (mixxx::track::io::key::ChromaticKey_IsValid(keyId) &&
+                keyId != mixxx::track::io::key::INVALID) {
+            query += QStringLiteral(" ~key:") +
+                    KeyUtils::keyToString(
+                            static_cast<mixxx::track::io::key::ChromaticKey>(keyId),
+                            KeyUtils::KeyNotation::ID3v2);
+        }
+        return query;
+    }
+    qWarning() << "No deck with a BPM to suggest tracks for deck" << deck;
+    return QString();
+}
+
+void LibraryControl::createQuickFilterControls() {
+    const auto fixed = [](const char* text) {
+        return [query = QString::fromLatin1(text)] { return query; };
+    };
+    // QString("") is empty but not null: it clears the search
+    addQuickFilter("nd_filter_all", [] { return QStringLiteral(""); });
+    addQuickFilter("nd_filter_bpm_low", fixed("bpm:<128"));
+    addQuickFilter("nd_filter_bpm_128", fixed("bpm:128-135.99"));
+    addQuickFilter("nd_filter_bpm_136", fixed("bpm:136-139.99"));
+    addQuickFilter("nd_filter_bpm_140", fixed("bpm:140-144.99"));
+    addQuickFilter("nd_filter_bpm_145", fixed("bpm:>=145"));
+    addQuickFilter("nd_suggest_deck1", [] { return suggestionQuery(1); });
+    addQuickFilter("nd_suggest_deck2", [] { return suggestionQuery(2); });
+}
+
 LibraryControl::LibraryControl(Library* pLibrary)
         : QObject(pLibrary),
           m_pLibrary(pLibrary),
@@ -98,6 +159,7 @@ LibraryControl::LibraryControl(Library* pLibrary)
           m_numDecks(kAppGroup, QStringLiteral("num_decks"), this),
           m_numSamplers(kAppGroup, QStringLiteral("num_samplers"), this),
           m_numPreviewDecks(kAppGroup, QStringLiteral("num_preview_decks"), this) {
+    createQuickFilterControls();
     qRegisterMetaType<FocusWidget>("FocusWidget");
 
     slotNumDecksChanged(m_numDecks.get());

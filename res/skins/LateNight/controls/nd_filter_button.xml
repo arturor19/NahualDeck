@@ -1,0 +1,24 @@
+<!--
+Description:
+  NahualDeck: text button for the quick searches under the search box.
+Variables:
+  Label      : button text
+  Tip        : tooltip
+  ConfigKey  : control triggered by the button
+-->
+<Template>
+  <PushButton>
+    <Tooltip><Variable name="Tip"/></Tooltip>
+    <ObjectName>NdFilterButton</ObjectName>
+    <Size>20me,22f</Size>
+    <NumberStates>1</NumberStates>
+    <State>
+      <Number>0</Number>
+      <Text><Variable name="Label"/></Text>
+      <Alignment>center</Alignment>
+    </State>
+    <Connection>
+      <ConfigKey><Variable name="ConfigKey"/></ConfigKey>
+    </Connection>
+  </PushButton>
+</Template>

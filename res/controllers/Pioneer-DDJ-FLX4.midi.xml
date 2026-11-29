@@ -2345,7 +2345,7 @@
             </control>
             <control>
                 <description>PAD 5 (LEFT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler9]</group>
+                <group>[Sampler5]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x97</status>
                 <midino>0x34</midino>
@@ -2355,7 +2355,7 @@
             </control>
             <control>
                 <description>PAD 5 (LEFT)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler9]</group>
+                <group>[Sampler5]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x98</status>
                 <midino>0x34</midino>
@@ -2365,7 +2365,7 @@
             </control>
             <control>
                 <description>PAD 6 (LEFT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler10]</group>
+                <group>[Sampler6]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x97</status>
                 <midino>0x35</midino>
@@ -2375,7 +2375,7 @@
             </control>
             <control>
                 <description>PAD 6 (LEFT)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler10]</group>
+                <group>[Sampler6]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x98</status>
                 <midino>0x35</midino>
@@ -2385,7 +2385,7 @@
             </control>
             <control>
                 <description>PAD 7 (LEFT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler11]</group>
+                <group>[Sampler7]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x97</status>
                 <midino>0x36</midino>
@@ -2395,7 +2395,7 @@
             </control>
             <control>
                 <description>PAD 7 (LEFT)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler11]</group>
+                <group>[Sampler7]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x98</status>
                 <midino>0x36</midino>
@@ -2405,7 +2405,7 @@
             </control>
             <control>
                 <description>PAD 8 (LEFT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler12]</group>
+                <group>[Sampler8]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x97</status>
                 <midino>0x37</midino>
@@ -2415,7 +2415,7 @@
             </control>
             <control>
                 <description>PAD 8 (LEFT)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler12]</group>
+                <group>[Sampler8]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x98</status>
                 <midino>0x37</midino>
@@ -2427,7 +2427,7 @@
 
             <control>
                 <description>PAD 1 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler5]</group>
+                <group>[Sampler1]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x30</midino>
@@ -2437,7 +2437,7 @@
             </control>
             <control>
                 <description>PAD 1 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler5]</group>
+                <group>[Sampler1]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x30</midino>
@@ -2447,7 +2447,7 @@
             </control>
             <control>
                 <description>PAD 2 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler6]</group>
+                <group>[Sampler2]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x31</midino>
@@ -2457,7 +2457,7 @@
             </control>
             <control>
                 <description>PAD 2 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler6]</group>
+                <group>[Sampler2]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x31</midino>
@@ -2467,7 +2467,7 @@
             </control>
             <control>
                 <description>PAD 3 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler7]</group>
+                <group>[Sampler3]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x32</midino>
@@ -2477,7 +2477,7 @@
             </control>
             <control>
                 <description>PAD 3 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler7]</group>
+                <group>[Sampler3]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x32</midino>
@@ -2487,7 +2487,7 @@
             </control>
             <control>
                 <description>PAD 4 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler8]</group>
+                <group>[Sampler4]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x33</midino>
@@ -2497,7 +2497,7 @@
             </control>
             <control>
                 <description>PAD 4 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler8]</group>
+                <group>[Sampler4]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x33</midino>
@@ -2507,7 +2507,7 @@
             </control>
             <control>
                 <description>PAD 5 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler13]</group>
+                <group>[Sampler5]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x34</midino>
@@ -2517,7 +2517,7 @@
             </control>
             <control>
                 <description>PAD 5 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler13]</group>
+                <group>[Sampler5]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x34</midino>
@@ -2527,7 +2527,7 @@
             </control>
             <control>
                 <description>PAD 6 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler14]</group>
+                <group>[Sampler6]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x35</midino>
@@ -2537,7 +2537,7 @@
             </control>
             <control>
                 <description>PAD 6 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler14]</group>
+                <group>[Sampler6]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x35</midino>
@@ -2547,7 +2547,7 @@
             </control>
             <control>
                 <description>PAD 7 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler15]</group>
+                <group>[Sampler7]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x36</midino>
@@ -2557,7 +2557,7 @@
             </control>
             <control>
                 <description>PAD 7 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler15]</group>
+                <group>[Sampler7]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x36</midino>
@@ -2567,7 +2567,7 @@
             </control>
             <control>
                 <description>PAD 8 (RIGHT) SAMPLE MODE - press - Play Sample or Load Track</description>
-                <group>[Sampler16]</group>
+                <group>[Sampler8]</group>
                 <key>PioneerDDJFLX4.samplerPadPressed</key>
                 <status>0x99</status>
                 <midino>0x37</midino>
@@ -2577,7 +2577,7 @@
             </control>
             <control>
                 <description>PAD 8 (Right)+SHIFT SAMPLE MODE - press - Stop Playback or Eject Track</description>
-                <group>[Sampler16]</group>
+                <group>[Sampler8]</group>
                 <key>PioneerDDJFLX4.samplerPadShiftPressed</key>
                 <status>0x9A</status>
                 <midino>0x37</midino>
@@ -2911,6 +2911,646 @@
             <!-- KEYBOARD MODE END -->
 
             <!-- PAD Section END -->
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_1</key>
+                <description>PAD FX1 pad 1 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x10</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_2</key>
+                <description>PAD FX1 pad 2 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x11</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_3</key>
+                <description>PAD FX1 pad 3 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x12</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_4</key>
+                <description>PAD FX1 pad 4 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x13</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_5</key>
+                <description>PAD FX1 pad 5 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x14</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_6</key>
+                <description>PAD FX1 pad 6 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x15</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_7</key>
+                <description>PAD FX1 pad 7 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x16</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_8</key>
+                <description>PAD FX1 pad 8 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x17</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_9</key>
+                <description>PAD FX2 pad 1 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x50</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_10</key>
+                <description>PAD FX2 pad 2 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x51</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_11</key>
+                <description>PAD FX2 pad 3 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x52</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_12</key>
+                <description>PAD FX2 pad 4 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x53</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_13</key>
+                <description>PAD FX2 pad 5 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x54</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_14</key>
+                <description>PAD FX2 pad 6 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x55</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_15</key>
+                <description>PAD FX2 pad 7 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x56</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_16</key>
+                <description>PAD FX2 pad 8 (DECK1) - hold - pad effect</description>
+                <status>0x97</status>
+                <midino>0x57</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_1</key>
+                <description>PAD FX1 pad 1 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x10</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_2</key>
+                <description>PAD FX1 pad 2 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x11</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_3</key>
+                <description>PAD FX1 pad 3 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x12</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_4</key>
+                <description>PAD FX1 pad 4 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x13</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_5</key>
+                <description>PAD FX1 pad 5 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x14</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_6</key>
+                <description>PAD FX1 pad 6 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x15</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_7</key>
+                <description>PAD FX1 pad 7 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x16</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_8</key>
+                <description>PAD FX1 pad 8 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x17</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_9</key>
+                <description>PAD FX2 pad 1 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x50</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_10</key>
+                <description>PAD FX2 pad 2 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x51</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_11</key>
+                <description>PAD FX2 pad 3 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x52</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_12</key>
+                <description>PAD FX2 pad 4 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x53</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_13</key>
+                <description>PAD FX2 pad 5 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x54</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_14</key>
+                <description>PAD FX2 pad 6 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x55</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_15</key>
+                <description>PAD FX2 pad 7 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x56</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>padfx_16</key>
+                <description>PAD FX2 pad 8 with SHIFT (DECK1) - hold - pad effect</description>
+                <status>0x98</status>
+                <midino>0x57</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_1</key>
+                <description>PAD FX1 pad 1 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x10</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_2</key>
+                <description>PAD FX1 pad 2 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x11</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_3</key>
+                <description>PAD FX1 pad 3 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x12</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_4</key>
+                <description>PAD FX1 pad 4 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x13</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_5</key>
+                <description>PAD FX1 pad 5 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x14</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_6</key>
+                <description>PAD FX1 pad 6 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x15</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_7</key>
+                <description>PAD FX1 pad 7 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x16</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_8</key>
+                <description>PAD FX1 pad 8 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x17</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_9</key>
+                <description>PAD FX2 pad 1 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x50</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_10</key>
+                <description>PAD FX2 pad 2 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x51</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_11</key>
+                <description>PAD FX2 pad 3 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x52</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_12</key>
+                <description>PAD FX2 pad 4 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x53</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_13</key>
+                <description>PAD FX2 pad 5 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x54</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_14</key>
+                <description>PAD FX2 pad 6 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x55</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_15</key>
+                <description>PAD FX2 pad 7 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x56</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_16</key>
+                <description>PAD FX2 pad 8 (DECK2) - hold - pad effect</description>
+                <status>0x99</status>
+                <midino>0x57</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_1</key>
+                <description>PAD FX1 pad 1 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x10</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_2</key>
+                <description>PAD FX1 pad 2 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x11</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_3</key>
+                <description>PAD FX1 pad 3 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x12</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_4</key>
+                <description>PAD FX1 pad 4 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x13</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_5</key>
+                <description>PAD FX1 pad 5 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x14</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_6</key>
+                <description>PAD FX1 pad 6 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x15</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_7</key>
+                <description>PAD FX1 pad 7 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x16</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_8</key>
+                <description>PAD FX1 pad 8 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x17</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_9</key>
+                <description>PAD FX2 pad 1 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x50</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_10</key>
+                <description>PAD FX2 pad 2 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x51</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_11</key>
+                <description>PAD FX2 pad 3 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x52</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_12</key>
+                <description>PAD FX2 pad 4 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x53</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_13</key>
+                <description>PAD FX2 pad 5 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x54</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_14</key>
+                <description>PAD FX2 pad 6 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x55</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_15</key>
+                <description>PAD FX2 pad 7 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x56</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>padfx_16</key>
+                <description>PAD FX2 pad 8 with SHIFT (DECK2) - hold - pad effect</description>
+                <status>0x9A</status>
+                <midino>0x57</midino>
+                <options>
+                    <normal/>
+                </options>
+            </control>
         </controls>
         <outputs>
             <!-- PLAY -->

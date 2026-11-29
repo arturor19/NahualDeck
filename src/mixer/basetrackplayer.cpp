@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "mixer/basetrackplayer.h"
 
 #include <QMessageBox>
@@ -1007,7 +1009,12 @@ void BaseTrackPlayerImpl::slotWaveformZoomUp(double pressed) {
         return;
     }
 
-    m_pWaveformZoom->set(m_pWaveformZoom->get() + 1.0);
+    // whole steps above 1, doubling below it (0.25, 0.5, 1), always within the limits
+    const double zoom = m_pWaveformZoom->get();
+    const double next = zoom < 1.0 ? std::min(1.0, zoom * 2.0) : zoom + 1.0;
+    m_pWaveformZoom->set(std::clamp(next,
+            WaveformWidgetRenderer::s_waveformMinZoom,
+            WaveformWidgetRenderer::s_waveformMaxZoom));
 }
 
 void BaseTrackPlayerImpl::slotWaveformZoomDown(double pressed) {
@@ -1015,7 +1022,11 @@ void BaseTrackPlayerImpl::slotWaveformZoomDown(double pressed) {
         return;
     }
 
-    m_pWaveformZoom->set(m_pWaveformZoom->get() - 1.0);
+    const double zoom = m_pWaveformZoom->get();
+    const double next = zoom <= 1.0 ? zoom / 2.0 : std::max(1.0, zoom - 1.0);
+    m_pWaveformZoom->set(std::clamp(next,
+            WaveformWidgetRenderer::s_waveformMinZoom,
+            WaveformWidgetRenderer::s_waveformMaxZoom));
 }
 
 void BaseTrackPlayerImpl::slotWaveformZoomSetDefault(double pressed) {

@@ -13,6 +13,20 @@ public class UsbPermission {
         "org.mixxx.permissions.USB_PERMISSION";
     private static final String TAG = "MixxxUsbPermission";
     private static native void usbDeviceAccessResult(Object device, boolean granted);
+    /** True if a USB device with these ids is plugged in right now (needs no permission). */
+    public static boolean hasDevice(Context context, int vendorId, int productId) {
+        UsbManager manager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+        if (manager == null) {
+            return false;
+        }
+        for (UsbDevice device : manager.getDeviceList().values()) {
+            if (device.getVendorId() == vendorId && device.getProductId() == productId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean registerServiceBroadcastReceiver(Context context) {
         try {
             IntentFilter intentFilter = new IntentFilter(ACTION_USB_PERMISSION);

@@ -63,6 +63,60 @@
                     </Children>
                   </WidgetGroup><!--SearchBox + Library expand toggle -->
 
+                  <WidgetGroup><!-- NahualDeck quick searches -->
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,max</SizePolicy>
+                    <Children>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">ALL</SetVariable>
+                        <SetVariable name="Tip">Show all tracks (clear the search)</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_all</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">&lt;128</SetVariable>
+                        <SetVariable name="Tip">Tracks below 128 BPM</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_bpm_low</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">128-135</SetVariable>
+                        <SetVariable name="Tip">Tracks from 128 to 135 BPM</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_bpm_128</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">136-139</SetVariable>
+                        <SetVariable name="Tip">Tracks from 136 to 139 BPM</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_bpm_136</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+
+                  <WidgetGroup><!-- NahualDeck quick searches -->
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,max</SizePolicy>
+                    <Children>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">140-144</SetVariable>
+                        <SetVariable name="Tip">Tracks from 140 to 144 BPM</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_bpm_140</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">145+</SetVariable>
+                        <SetVariable name="Tip">Tracks of 145 BPM or more</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_filter_bpm_145</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">SUG 1</SetVariable>
+                        <SetVariable name="Tip">Suggestions to load into deck 1: within 4 % of the BPM of deck 2, compatible key</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_suggest_deck1</SetVariable>
+                      </Template>
+                      <Template src="skins:LateNight/controls/nd_filter_button.xml">
+                        <SetVariable name="Label">SUG 2</SetVariable>
+                        <SetVariable name="Tip">Suggestions to load into deck 2: within 4 % of the BPM of deck 1, compatible key</SetVariable>
+                        <SetVariable name="ConfigKey">[Library],nd_suggest_deck2</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+
                   <WidgetGroup>
                     <ObjectName>SearchTreeSpacer</ObjectName>
                     <Layout>horizontal</Layout>

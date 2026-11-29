@@ -16,7 +16,9 @@
 #include "waveform/vsyncthread.h"
 #include "waveform/waveform.h"
 
-const double WaveformWidgetRenderer::s_waveformMinZoom = 1.0;
+// Below 1 the waveform is magnified: 0.25 shows 4 times less audio than 1, to place beat
+// lines precisely. The stored waveform keeps its resolution (441 points per second).
+const double WaveformWidgetRenderer::s_waveformMinZoom = 0.25;
 const double WaveformWidgetRenderer::s_waveformMaxZoom = 10.0;
 const double WaveformWidgetRenderer::s_waveformDefaultZoom = 3.0;
 const double WaveformWidgetRenderer::s_defaultPlayMarkerPosition = 0.5;

@@ -1,4 +1,6 @@
+import "Lang"
 import "." as Skin
+import "Nahual" as Nahual
 import Mixxx 1.0 as Mixxx
 import QtQuick 2.12
 import QtQuick.Controls
@@ -154,6 +156,8 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Effects"
+                    // these three do nothing yet in this interface: not worth the room on a phone
+                    visible: Qt.platform.os !== "android"
                 }
                 Skin.Button {
                     id: showAuxButton
@@ -161,6 +165,7 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Aux"
+                    visible: Qt.platform.os !== "android"
                 }
                 Skin.Button {
                     id: showSamplersButton
@@ -168,9 +173,13 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Sampler"
+                    visible: Qt.platform.os !== "android"
                 }
                 Item {
                     Layout.fillWidth: true
+                }
+                Nahual.NViewSelector {
+                    id: viewSelector
                 }
                 Skin.VolumeButton {
                     id: masterVolumeButton
@@ -185,7 +194,7 @@ Item {
 
                     accent: Theme.green
                     ctrlKey: "headGain"
-                    panelTitle: qsTr("Auriculares")
+                    panelTitle: Lang.t("Headphones", "Auriculares")
                     text: "Head"
                 }
                 Skin.Button {
@@ -208,12 +217,15 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Edit"
+                    // rearranges the classic view: not something for a phone
+                    visible: Qt.platform.os !== "android"
                 }
                 Skin.Button {
                     id: showDevToolsButton
 
                     activeColor: Theme.white
                     checkable: true
+                    visible: Qt.platform.os !== "android"
                     checked: devToolsWindow.visible
                     text: "Develop"
 
@@ -252,11 +264,28 @@ Item {
                 }
             }
         }
+        // NahualDeck screens: they replace the classic layout while selected
+        Loader {
+            id: nahualView
+
+            active: viewSelector.activeView !== "classic"
+            height: parent.height - toolbar.height
+            visible: active
+            width: parent.width
+
+            sourceComponent: Component {
+                Nahual.NMixView {
+                    s2Layout: viewSelector.activeView === "s2"
+                    touchLayout: viewSelector.activeView === "touch"
+                }
+            }
+        }
         SplitView {
             id: splitView
 
-            height: parent.height - y
+            height: parent.height - toolbar.height
             orientation: Qt.Vertical
+            visible: viewSelector.activeView === "classic"
             width: parent.width
 
             handle: Rectangle {
@@ -753,6 +782,12 @@ Item {
                 }
             }
         }
+    }
+    Nahual.NLanguageStore {
+    }
+    Nahual.NPadFxSheet {
+    }
+    Nahual.NBeatEditor {
     }
     Skin.TrackPicker {
         id: trackPicker

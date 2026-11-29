@@ -1,3 +1,4 @@
+import "Lang"
 import "." as Skin
 import "Picker"
 import "Theme"
@@ -335,7 +336,7 @@ Item {
                         font.bold: true
                         font.family: Theme.fontFamily
                         font.pixelSize: 18
-                        text: qsTr("DECK %1 · EFECTO %2").arg(root.unitNumber).arg(root.slotNumber)
+                        text: Lang.t("DECK %1 · EFFECT %2", "DECK %1 · EFECTO %2").arg(root.unitNumber).arg(root.slotNumber)
                     }
                 }
                 Text {
@@ -344,7 +345,7 @@ Item {
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: 15
-                    text: root.slot && root.slot.loaded ? qsTr("Actual: %1").arg(root.slot.effectName) : qsTr("Sin efecto")
+                    text: root.slot && root.slot.loaded ? Lang.t("Current: %1", "Actual: %1").arg(root.slot.effectName) : Lang.t("No effect", "Sin efecto")
                 }
                 Repeater {
                     model: 2
@@ -439,13 +440,13 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: 18
                             font.weight: row.selected ? Font.Bold : Font.DemiBold
-                            text: row.display === "" ? qsTr("— Ninguno —") : row.display
+                            text: row.display === "" ? Lang.t("— None —", "— Ninguno —") : row.display
                         }
                         Text {
                             color: root.accent
                             font.bold: true
                             font.pixelSize: 14
-                            text: qsTr("● ACTIVO")
+                            text: Lang.t("● ACTIVE", "● ACTIVO")
                             visible: row.isCurrent
                         }
                     }
@@ -465,7 +466,7 @@ Item {
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
-                text: qsTr("⟳ Perilla: elegir   FX SELECT: aplicar   ◀ ▶: deck 1 / 2   SHIFT+FX SELECT: cancelar   ·   Script %1   ·   Señal %2").arg(scriptProbe.value > 0 ? qsTr("OK") : qsTr("NO"))
+                text: Lang.t("Turn knob: choose   FX SELECT: apply   ◀ ▶: deck 1 / 2   SHIFT+FX SELECT: cancel   ·   Script %1   ·   Signal %2", "Girar perilla: elegir   FX SELECT: aplicar   ◀ ▶: deck 1 / 2   SHIFT+FX SELECT: cancelar   ·   Script %1   ·   Señal %2").arg(scriptProbe.value > 0 ? qsTr("OK") : qsTr("NO"))
                     .arg(skinProxies.item && skinProxies.item.connected ? qsTr("OK") : qsTr("NO"))
             }
         }

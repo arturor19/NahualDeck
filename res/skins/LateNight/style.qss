@@ -1074,3 +1074,17 @@ WPushButton#BarSetHere {
   color: #ff4040;
   font-weight: bold;
 }
+
+/* NahualDeck: quick searches under the search box */
+WPushButton#NdFilterButton {
+  color: #c8d0d8;
+  background-color: #1c1c1f;
+  border: 1px solid #3a3a42;
+  border-radius: 3px;
+  margin: 1px;
+  font-size: 11px;
+}
+WPushButton#NdFilterButton[pressed="true"] {
+  color: #101014;
+  background-color: #62bfa9;
+}

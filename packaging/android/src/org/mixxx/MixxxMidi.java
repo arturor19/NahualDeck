@@ -72,6 +72,20 @@ public class MixxxMidi {
     }
 
     /** Returns the names of the connected hardware MIDI devices, one per line. */
+    /** True if a MIDI device whose name contains {@code part} is plugged in right now. */
+    public static boolean hasDevice(Context ctx, String part) {
+        MidiManager m = manager(ctx);
+        if (m == null) {
+            return false;
+        }
+        for (MidiDeviceInfo info : m.getDevices()) {
+            if (info.getType() != MidiDeviceInfo.TYPE_VIRTUAL && nameOf(info).contains(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String listDevices(Context ctx) {
         MidiManager m = manager(ctx);
         if (m == null) {

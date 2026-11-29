@@ -1320,6 +1320,7 @@ add_library(
   src/effects/effectparameterslotbase.cpp
   src/effects/effectslot.cpp
   src/effects/effectsmanager.cpp
+  src/effects/padfx.cpp
   src/effects/effectsmessenger.cpp
   src/effects/presets/effectchainpreset.cpp
   src/effects/presets/effectchainpresetmanager.cpp
@@ -1519,6 +1520,8 @@ add_library(
   src/mixer/basetrackplayer.cpp
   src/mixer/deck.cpp
   src/mixer/microphone.cpp
+  src/mixer/beateditor.cpp
+  src/mixer/padsamples.cpp
   src/mixer/playerinfo.cpp
   src/mixer/playermanager.cpp
   src/mixer/previewdeck.cpp
@@ -2886,6 +2889,7 @@ if(BUILD_TESTING)
     src/test/beatutilsfittest.cpp
     src/test/beatphaserefinertest.cpp
     src/test/barpersistencetest.cpp
+    src/test/beateditortest.cpp
     src/test/midistreamparsertest.cpp
     src/test/firstloopcuetest.cpp
     src/test/borrowabletest.cpp
@@ -2974,6 +2978,8 @@ if(BUILD_TESTING)
     src/test/seratomarkerstest.cpp
     src/test/seratomarkers2test.cpp
     src/test/seratotagstest.cpp
+    src/test/padfxtest.cpp
+    src/test/padsamplestest.cpp
     src/test/signalpathtest.cpp
     src/test/skincontext_test.cpp
     src/test/softtakeover_test.cpp

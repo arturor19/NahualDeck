@@ -1,0 +1,101 @@
+import ".." as Skin
+import "../Theme"
+import QtQuick
+import QtQuick.Layouts
+
+/// The NahualDeck mixing screens. `touchLayout` false: a controller (DDJ-FLX4, or Traktor
+/// S2 MK2 with `s2Layout`) does the mixing,
+/// the screen favours information and pads. True: everything needed to mix by touch.
+Rectangle {
+    id: root
+
+    required property bool touchLayout
+    property bool s2Layout: false
+    readonly property color accent1: "#6a9fd8"
+    readonly property color accent2: "#d49a6e"
+    readonly property color brand: "#62bfa9"
+
+    color: "#0b0d10"
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Item {
+            Layout.fillWidth: true
+            Layout.maximumHeight: Layout.preferredHeight
+            Layout.preferredHeight: root.touchLayout ? 80 : 108
+
+            Column {
+                anchors.fill: parent
+                spacing: 2
+
+                Repeater {
+                    model: 2
+
+                    Item {
+                        id: lane
+
+                        required property int index
+                        readonly property string group: "[Channel" + (index + 1) + "]"
+
+                        height: (parent.height - parent.spacing) / 2
+                        width: parent.width
+
+                        Skin.WaveformDisplay {
+                            anchors.fill: parent
+                            group: lane.group
+                        }
+                        // hold to slow down / speed up a deck: only needed without jog wheels
+                        Skin.BendArrows {
+                            accent: lane.index === 0 ? root.accent1 : root.accent2
+                            anchors.fill: parent
+                            buttonWidth: 48
+                            group: lane.group
+                            shown: root.touchLayout
+                        }
+                    }
+                }
+            }
+        }
+        RowLayout {
+            Layout.bottomMargin: 4
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            Layout.topMargin: 4
+            spacing: 6
+
+            NDeck {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                accent: root.accent1
+                deckNumber: 1
+                group: "[Channel1]"
+                s2Layout: root.s2Layout
+                touchLayout: root.touchLayout
+            }
+            NMixer {
+                Layout.fillHeight: true
+                Layout.maximumWidth: 158
+                Layout.preferredWidth: 158
+                accent1: root.accent1
+                accent2: root.accent2
+                brand: root.brand
+                visible: root.touchLayout
+            }
+            NDeck {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                accent: root.accent2
+                deckNumber: 2
+                group: "[Channel2]"
+                s2Layout: root.s2Layout
+                touchLayout: root.touchLayout
+            }
+        }
+    }
+}

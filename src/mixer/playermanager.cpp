@@ -400,6 +400,10 @@ void PlayerManager::addDeckInner() {
     pDeck->setupEqControls();
 }
 
+void PlayerManager::saveSamplers() {
+    m_pSamplerBank->saveSamplerBankToPath(getDefaultSamplerPath(m_pConfig));
+}
+
 void PlayerManager::loadSamplers() {
     m_pSamplerBank->loadSamplerBankFromPath(getDefaultSamplerPath(m_pConfig));
 }

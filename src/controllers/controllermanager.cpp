@@ -292,6 +292,16 @@ void ControllerManager::slotSetUpDevices() {
         // The filename for this device name.
         QString deviceName = sanitizeDeviceName(name);
 
+#if defined(Q_OS_ANDROID) && defined(__HID__)
+        // Same for the Traktor Kontrol S2 MK2, a USB HID controller.
+        if (name.contains(QLatin1String("Kontrol S2 MK2"), Qt::CaseInsensitive) &&
+                getConfiguredMappingFileForDevice(deviceName).isEmpty()) {
+            qDebug() << "Auto-configuring" << name << "with the Traktor S2 MK2 mapping";
+            m_pConfig->setValue(ConfigKey("[Controller]", deviceName), 1);
+            m_pConfig->setValue(ConfigKey(kSettingsGroup, deviceName),
+                    QStringLiteral("Traktor Kontrol S2 Mk2.hid.xml"));
+        }
+#endif
 #ifdef __ANDROIDMIDI__
         // No UI to enable controllers on the phone: set up the Pioneer DDJ-FLX4
         // automatically the first time it is seen.

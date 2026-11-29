@@ -1,3 +1,6 @@
+import "Nahual" as Nahual
+import "Nahual/TrackMatch.mjs" as TrackMatch
+import "Lang"
 import "." as Skin
 import "Library" as LibraryComponent
 import "Picker"
@@ -22,39 +25,115 @@ Item {
     id: root
 
     readonly property bool open: PickerState.active
+    // 1-8 when the audio chosen goes to a SAMPLER pad instead of a deck, otherwise 0
+    readonly property int sampleNumber: {
+        const m = /Sampler(\d+)/.exec(PickerState.group);
+        return m ? parseInt(m[1]) : 0;
+    }
+    // the copies that the sample pads keep are not part of the music library
+    readonly property string hiddenQuery: "-location:nahual_samples"
     readonly property int deckNumber: {
         const m = /Channel(\d)/.exec(PickerState.group);
         return m ? parseInt(m[1]) : 1;
     }
-    readonly property color deckColor: ["#3d8bff", "#ff8a3d", "#3fd68f", "#c07bff"][deckNumber - 1]
+    readonly property color deckColor: sampleNumber > 0 ? "#62c4b0" : ["#3d8bff", "#ff8a3d", "#3fd68f", "#c07bff"][deckNumber - 1]
     property var tracks: null
     property int currentRow: -1
     // browser state
     property string page: "tracks" // "tracks" | "sources"
-    property string sourceKind: "all" // "all" | "playlist" | "crate"
+    property string sourceKind: "all" // "all" | "device" | "playlist" | "crate"
     property int sourceId: -1
-    property string sourceName: qsTr("Toda la biblioteca")
+    // a memory is identified by its path: its position in the list changes when sticks are swapped
+    property string sourcePath: ""
+    property string sourceName: Lang.t("Whole library", "Toda la biblioteca")
     property int sourceRow: 0
     // search: filters the songs of the current source as you type
     property string searchText: ""
     property bool oskVisible: false
 
     function loadCurrent() {
-        if (!root.tracks || root.currentRow < 0)
+        let url;
+        if (root.suggestOn) {
+            if (root.suggestRow < 0 || root.suggestRow >= root.suggestions.length)
+                return;
+            url = root.suggestions[root.suggestRow].url;
+        } else {
+            if (!root.tracks || root.currentRow < 0)
+                return;
+            url = root.tracks.getUrl(root.currentRow);
+        }
+        if (isPlaying(PickerState.group)) {
+            askBeforeLoading(url);
             return;
-        const url = root.tracks.getUrl(root.currentRow);
-        Mixxx.PlayerManager.getPlayer(PickerState.group).loadTrackFromLocationUrl(url, false);
+        }
+        loadInto(PickerState.group, url);
+    }
+    function loadInto(group, url) {
+        cancelLoadWarning();
+        if (group.startsWith("[Sampler")) {
+            // the pad keeps its own copy: it must work with the USB stick unplugged
+            const copy = Mixxx.Application.importSample(url);
+            if (String(copy) === "") {
+                showBanner(Lang.t("The sample could not be copied", "No se pudo copiar el sample"), false);
+                return;
+            }
+            Mixxx.PlayerManager.getPlayer(group).loadTrackFromLocationUrl(copy, false);
+            PickerState.close();
+            return;
+        }
+        Mixxx.PlayerManager.getPlayer(group).loadTrackFromLocationUrl(url, false);
         PickerState.close();
+    }
+    function isPlaying(group) {
+        for (let i = 0; i < playStates.count; ++i) {
+            const state = playStates.objectAt(i);
+            if (state.group === group)
+                return state.value > 0;
+        }
+        return false;
+    }
+    function askBeforeLoading(url) {
+        root.oskVisible = false;
+        root.warnUrl = url;
+        root.warnGroup = PickerState.group;
+        warnGuard.restart();
+    }
+    function cancelLoadWarning() {
+        root.warnGroup = "";
+        root.warnUrl = "";
+    }
+    // "load anyway". Ignored right after the warning appears, so that a double press of
+    // the knob or a double tap cannot go through it.
+    function acceptLoadWarning() {
+        if (root.warnGroup === "" || warnGuard.running)
+            return;
+        // read before loadInto() clears them
+        const group = root.warnGroup;
+        const url = root.warnUrl;
+        loadInto(group, url);
     }
     function move(offset) {
         if (offset === 0)
             return;
+        // turning the knob means "not that one": back to the list
+        if (root.warnGroup !== "") {
+            cancelLoadWarning();
+            return;
+        }
         if (root.page === "sources") {
             const n = sourcesModel.count;
             if (n === 0)
                 return;
             root.sourceRow = Mixxx.MathUtils.positiveModulo(root.sourceRow + offset, n);
             sourcesList.positionViewAtIndex(root.sourceRow, ListView.Contain);
+            return;
+        }
+        if (root.suggestOn) {
+            const total = root.suggestions.length;
+            if (total > 0) {
+                root.suggestRow = Mixxx.MathUtils.positiveModulo(root.suggestRow + offset, total);
+                suggestList.positionViewAtIndex(root.suggestRow, ListView.Contain);
+            }
             return;
         }
         if (!root.tracks)
@@ -64,20 +143,21 @@ Item {
     function refreshSources() {
         sourcesModel.clear();
         sourcesModel.append({
-            "grp": qsTr("BIBLIOTECA"),
+            "grp": Lang.t("LIBRARY", "BIBLIOTECA"),
             "kind": "all",
             "path": "",
             "srcId": -1,
-            "name": qsTr("Toda la biblioteca"),
+            "name": Lang.t("Whole library", "Toda la biblioteca"),
             "total": -1
         });
         const devices = pickerTree.devices();
         for (let d = 0; d < devices.length; d++) {
             sourcesModel.append({
-                "grp": qsTr("MEMORIAS"),
+                "grp": Lang.t("USB DRIVES", "MEMORIAS"),
                 "kind": "device",
-                "srcId": d,
-                "name": devices[d].name,
+                "srcId": -1,
+                // generic name the C++ gives a drive without label or maker name
+                "name": devices[d].name === "Memoria USB" ? Lang.t("USB drive", "Memoria USB") : devices[d].name,
                 "path": devices[d].path,
                 "total": devices[d].count
             });
@@ -105,39 +185,252 @@ Item {
             });
         }
         sourcesModel.append({
-            "grp": qsTr("HERRAMIENTAS"),
+            "grp": Lang.t("TOOLS", "HERRAMIENTAS"),
             "kind": "action",
             "path": "",
             "srcId": -2,
-            "name": qsTr("Crear playlists desde las carpetas"),
+            "name": Lang.t("Create playlists from folders", "Crear playlists desde las carpetas"),
             "total": -1
         });
         sourcesModel.append({
-            "grp": qsTr("HERRAMIENTAS"),
+            "grp": Lang.t("TOOLS", "HERRAMIENTAS"),
             "kind": "action",
             "path": "",
             "srcId": -3,
-            "name": qsTr("Actualizar memorias y limpiar lo que ya no está"),
+            "name": Lang.t("Refresh USB drives and clean missing tracks", "Actualizar memorias y limpiar lo que ya no está"),
             "total": -1
         });
+    }
+    function loadTracks(kind, id, path) {
+        const model = sourceTracks(kind, id, path);
+        if (model)
+            model.search(root.hiddenQuery);
+        return model;
+    }
+    function sourceTracks(kind, id, path) {
+        if (kind === "device")
+            return pickerTree.deviceTracks(path);
+        if (kind === "playlist")
+            return pickerTree.playlistTracks(id);
+        if (kind === "crate")
+            return pickerTree.crateTracks(id);
+        return pickerTree.allTracks();
+    }
+    // ---- BPM filter and suggestions ------------------------------------
+    property bool bpmOpen: false
+    property string bpmId: ""
+    // part of a Mixxx search, such as "bpm:136-139.99"
+    property string bpmQuery: ""
+    property string bpmLabel: ""
+    property bool suggestOn: false
+    property var suggestions: []
+    property int suggestRow: -1
+    property string suggestNote: ""
+
+    function searchString() {
+        return [root.searchText, root.bpmQuery, root.hiddenQuery].filter(part => part !== "").join(" ");
+    }
+    // text typed and BPM range are applied together
+    function applySearch() {
+        if (!root.tracks)
+            return;
+        root.tracks.search(searchString());
+        root.currentRow = -1;
+        openTimer.restart(); // select the first result once the list has been refilled
+    }
+    function setBpmFilter(id, query, label) {
+        turnSuggestionsOff();
+        root.bpmId = id;
+        root.bpmQuery = query;
+        root.bpmLabel = label;
+        root.bpmOpen = false;
+        applySearch();
+    }
+    function clearFilters() {
+        turnSuggestionsOff();
+        root.bpmOpen = false;
+        root.bpmId = "";
+        root.bpmQuery = "";
+        root.bpmLabel = "";
+    }
+    function turnSuggestionsOff() {
+        suggestTimer.stop();
+        root.suggestOn = false;
+        root.suggestions = [];
+        root.suggestRow = -1;
+        root.suggestNote = "";
+    }
+    function otherDeck(group) {
+        const number = Number(group.replace(/\D/g, ""));
+        return "[Channel" + (number % 2 === 1 ? number + 1 : number - 1) + "]";
+    }
+    function deckState(group) {
+        for (let i = 0; i < deckStates.count; ++i) {
+            const state = deckStates.objectAt(i);
+            if (state.group === group)
+                return state;
+        }
+        return null;
+    }
+    // what the suggestions are compared with: the other deck or, if it is empty, the
+    // track that is in the deck being loaded. Tempo and key as they sound now.
+    function referenceDeck() {
+        // a sample is not mixed against a deck
+        if (PickerState.group === "" || root.sampleNumber > 0)
+            return null;
+        for (const group of [otherDeck(PickerState.group), PickerState.group]) {
+            const state = deckState(group);
+            if (state && state.bpm > 0)
+                return {"group": group, "bpm": state.bpm, "key": TrackMatch.keyFromId(state.keyId)};
+        }
+        return null;
+    }
+    function toggleSuggestions() {
+        if (root.suggestOn) {
+            turnSuggestionsOff();
+            return;
+        }
+        // suggestions look at the whole source: no text or BPM filter on top
+        clearFilters();
+        root.searchText = "";
+        root.oskVisible = false;
+        applySearch();
+        root.suggestOn = true;
+        root.suggestNote = Lang.t("Looking…", "Buscando…");
+        suggestTimer.restart();
+    }
+    function computeSuggestions() {
+        const reference = referenceDeck();
+        const model = view.model;
+        if (!reference || !model) {
+            root.suggestions = [];
+            root.suggestRow = -1;
+            root.suggestNote = Lang.t("Load a track with BPM in the other deck to get suggestions.", "Carga en el otro deck una canción con BPM para ver sugerencias.");
+            return;
+        }
+        // tracks already in a deck are not suggestions
+        const inDecks = [];
+        for (const group of [PickerState.group, otherDeck(PickerState.group)]) {
+            const track = Mixxx.PlayerManager.getPlayer(group).currentTrack;
+            if (track)
+                inDecks.push(String(track.trackLocationUrl));
+        }
+        const found = [];
+        const count = model.rowCount();
+        for (let row = 0; row < count; ++row) {
+            const bpmText = String(model.data(model.index(row, 5), 0));
+            const keyText = String(model.data(model.index(row, 6), 0) || "");
+            const match = TrackMatch.score(reference.bpm, reference.key, parseFloat(bpmText), keyText);
+            if (match)
+                found.push({"row": row, "match": match, "bpm": bpmText, "keyText": keyText});
+        }
+        found.sort((a, b) => a.match.value - b.match.value);
+        const list = [];
+        for (const item of found) {
+            if (list.length >= 40)
+                break;
+            const url = root.tracks.getUrl(item.row);
+            if (inDecks.indexOf(String(url)) >= 0)
+                continue;
+            const track = root.tracks.getTrack(item.row);
+            list.push({
+                "url": url,
+                "title": String(model.data(model.index(item.row, 1), 0) || ""),
+                "artist": track ? track.artist : "",
+                "bpm": item.bpm,
+                "keyText": item.keyText,
+                "distance": item.match.distance,
+                "diff": item.match.diff
+            });
+        }
+        root.suggestions = list;
+        root.suggestRow = list.length > 0 ? 0 : -1;
+        root.suggestNote = list.length > 0 ? Lang.t("To mix with %1 · %2 BPM", "Para mezclar con %1 · %2 BPM").arg(deckLabel(reference.group)).arg(reference.bpm.toFixed(1)) : Lang.t("No track here is within 6 % of %1 BPM. Try another source.", "Aquí no hay canciones a menos de 6 % de %1 BPM. Prueba con otro origen.").arg(reference.bpm.toFixed(1));
+    }
+    function matchName(distance) {
+        if (distance === 0)
+            return Lang.t("Same key", "Misma tonalidad");
+        if (distance === 1)
+            return Lang.t("Good key", "Tonalidad compatible");
+        if (distance === 2)
+            return Lang.t("Careful: key", "Tonalidad: con cuidado");
+        return Lang.t("Tempo only", "Solo el BPM");
+    }
+
+    Timer {
+        id: suggestTimer
+
+        // gives the table time to refill after clearing the search
+        interval: 150
+
+        onTriggered: root.computeSuggestions()
+    }
+    Instantiator {
+        id: deckStates
+
+        model: 4
+
+        delegate: QtObject {
+            id: deckInfo
+
+            required property int index
+            readonly property string group: "[Channel" + (index + 1) + "]"
+            readonly property real bpm: bpmProxy.value
+            readonly property real keyId: keyProxy.value
+            property Mixxx.ControlProxy bpmProxy: Mixxx.ControlProxy {
+                group: deckInfo.group
+                key: "visual_bpm"
+            }
+            property Mixxx.ControlProxy keyProxy: Mixxx.ControlProxy {
+                group: deckInfo.group
+                key: "key"
+            }
+        }
+    }
+
+    // Fills the table again with the current source, keeping the search
+    function reloadSource() {
+        turnSuggestionsOff();
+        root.tracks = loadTracks(root.sourceKind, root.sourceId, root.sourcePath);
+        if (root.tracks)
+            root.tracks.search(searchString());
+        root.currentRow = -1;
+        openTimer.restart(); // select the first row once the list has been filled
+    }
+    function resetToLibrary() {
+        root.searchText = "";
+        root.sourceKind = "all";
+        root.sourceId = -1;
+        root.sourcePath = "";
+        root.sourceName = Lang.t("Whole library", "Toda la biblioteca");
+        reloadSource();
+    }
+    // To be called after every sync of the memories, with its result {added, hidden}. Only an
+    // open memory that is no longer connected sends the DJ back to the whole library; any other
+    // source stays, and is loaded again if its contents may have changed
+    function applySync(sync) {
+        if (root.sourceKind === "device" && !pickerTree.devices().some(device => device.path === root.sourcePath))
+            resetToLibrary();
+        else if (root.tracks && (sync.added > 0 || sync.hidden > 0))
+            reloadSource();
     }
     // Swapped sticks: add the ones just plugged in, hide the tracks of the unplugged ones and
     // rescan so that files that no longer exist disappear from the lists
     function cleanMissing() {
         const r = pickerTree.cleanMissing();
+        applySync(r);
         const keepRow = root.sourceRow;
         refreshSources();
         root.sourceRow = Math.min(keepRow, sourcesModel.count - 1);
         const parts = [];
         if (r.added > 0)
-            parts.push(qsTr("%1 memoria(s) nueva(s)").arg(r.added));
+            parts.push(Lang.t("%1 new drive(s)", "%1 memoria(s) nueva(s)").arg(r.added));
         if (r.hidden > 0)
-            parts.push(qsTr("%1 memoria(s) quitada(s)").arg(r.hidden));
-        let text = parts.length > 0 ? qsTr("✔ ") + parts.join(", ") : qsTr("✔ Memorias al día");
+            parts.push(Lang.t("%1 drive(s) removed", "%1 memoria(s) quitada(s)").arg(r.hidden));
+        let text = parts.length > 0 ? qsTr("✔ ") + parts.join(", ") : Lang.t("✔ Drives up to date", "✔ Memorias al día");
         if (r.scanning)
-            text += qsTr(" · buscando archivos que ya no están…");
-        bannerHideTimer.interval = 5000;
-        showBanner(text, r.scanning);
+            text += Lang.t(" · looking for missing files…", " · buscando archivos que ya no están…");
+        showBanner(text, false, 5000);
     }
     function createPlaylistsFromFolders() {
         const r = pickerTree.syncPlaylistsFromFolders();
@@ -146,22 +439,21 @@ Item {
         root.sourceRow = Math.min(keepRow, sourcesModel.count - 1);
         let text;
         if (r.folders === 0)
-            text = qsTr("No encontré carpetas con canciones");
+            text = Lang.t("No folders with tracks found", "No encontré carpetas con canciones");
         else if (r.created === 0 && r.added === 0)
-            text = qsTr("Playlists al día (%1 carpetas)").arg(r.folders);
+            text = Lang.t("Playlists up to date (%1 folders)", "Playlists al día (%1 carpetas)").arg(r.folders);
         else
-            text = qsTr("✔ %1 playlists nuevas, %2 canciones agregadas").arg(r.created).arg(r.added);
-        bannerHideTimer.interval = 5000;
-        showBanner(text, true);
+            text = Lang.t("✔ %1 new playlists, %2 tracks added", "✔ %1 playlists nuevas, %2 canciones agregadas").arg(r.created).arg(r.added);
+        showBanner(text, false, 5000);
     }
     function showSources() {
         // sticks plugged in or removed since the last time are picked up here
-        pickerTree.syncDevices();
+        applySync(pickerTree.syncDevices());
         refreshSources();
         let row = 0;
         for (let i = 0; i < sourcesModel.count; i++) {
             const e = sourcesModel.get(i);
-            if (e.kind === root.sourceKind && e.srcId === root.sourceId) {
+            if (e.kind === root.sourceKind && (e.kind === "device" ? e.path === root.sourcePath : e.srcId === root.sourceId)) {
                 row = i;
                 break;
             }
@@ -171,6 +463,7 @@ Item {
         sourcesList.positionViewAtIndex(row, ListView.Contain);
     }
     function openSource(row) {
+        turnSuggestionsOff();
         if (row < 0 || row >= sourcesModel.count)
             return;
         const e = sourcesModel.get(row);
@@ -185,22 +478,30 @@ Item {
         root.searchText = "";
         root.sourceKind = e.kind;
         root.sourceId = e.srcId;
+        root.sourcePath = e.path;
         root.sourceName = e.name;
-        root.tracks = e.kind === "device" ? pickerTree.deviceTracks(e.path) : e.kind === "playlist" ? pickerTree.playlistTracks(e.srcId) : e.kind === "crate" ? pickerTree.crateTracks(e.srcId) : pickerTree.allTracks();
+        root.tracks = loadTracks(e.kind, e.srcId, e.path);
         root.currentRow = -1;
         root.page = "tracks";
         openTimer.restart();
     }
     // Knob press / LOAD: open the highlighted source or load the highlighted track
     function confirm() {
-        if (root.page === "sources")
+        if (root.warnGroup !== "")
+            acceptLoadWarning();
+        else if (root.page === "sources")
             openSource(root.sourceRow);
         else
             loadCurrent();
     }
     // SHIFT+knob / back button: tracks -> sources -> close
     function back() {
-        if (root.page === "tracks")
+        if (root.warnGroup !== "")
+            cancelLoadWarning();
+        else if (root.page === "tracks" && (root.suggestOn || root.bpmOpen)) {
+            turnSuggestionsOff();
+            root.bpmOpen = false;
+        } else if (root.page === "tracks")
             showSources();
         else
             PickerState.close();
@@ -221,7 +522,6 @@ Item {
     property string holdGroup: ""
     // long press on a row of the list (touch): re-analyze that song
     property var holdTrack: null
-    property bool bannerIsTrack: false
     property bool rowLongPressDone: false
     // bumped when the data of the songs may have changed (analysis done, picker opened):
     // the BPM / key cells re-read the model instead of keeping what they first showed
@@ -230,8 +530,10 @@ Item {
     property real holdProgress: 0
     property string reanalyzeGroup: "[Channel1]"
     property string bannerText: ""
-    property bool bannerBusy: false
-    readonly property var reanalyzePlayer: bannerBusy && !bannerIsTrack ? Mixxx.PlayerManager.getPlayer(reanalyzeGroup) : null
+    property bool bannerShown: false
+    // only the banner of a deck re-analysis shows (and is rewritten with) the analyzer progress
+    property bool bannerFollowsDeck: false
+    readonly property var reanalyzePlayer: bannerFollowsDeck ? Mixxx.PlayerManager.getPlayer(reanalyzeGroup) : null
     readonly property real analyzerProgress: reanalyzePlayer ? reanalyzePlayer.analyzerProgress : -1
 
     function startHold(group) {
@@ -259,8 +561,7 @@ Item {
             }
         }
         Mixxx.Library.reanalyze(track);
-        showBanner(qsTr("Reanalizando «%1»…").arg(track.title || track.artist || ""), true);
-        root.bannerIsTrack = true;
+        showBanner(Lang.t("Re-analyzing “%1”…", "Reanalizando «%1»…").arg(track.title || track.artist || ""), false);
     }
     function endHold() {
         holdAnim.stop();
@@ -284,19 +585,22 @@ Item {
         root.holdGroup = "";
         root.longPressConsumed = group;
         if (!track || !player.isLoaded) {
-            showBanner(qsTr("%1: no hay canción cargada").arg(deckLabel(group)), false);
+            showBanner(Lang.t("%1: no track loaded", "%1: no hay canción cargada").arg(deckLabel(group)), false);
             return;
         }
         root.reanalyzeGroup = group;
-        root.bannerIsTrack = false;
         reanalyzeTimer.pendingTrack = track;
         reanalyzeTimer.restart();
-        showBanner(qsTr("Reanalizando %1…").arg(deckLabel(group)), true);
+        showBanner(Lang.t("Re-analyzing %1…", "Reanalizando %1…").arg(deckLabel(group)), true);
     }
-    function showBanner(text, busy) {
+    function showBanner(text, followsDeck, duration = 6000) {
+        // stop following first, so that the progress cannot overwrite the new text
+        root.bannerFollowsDeck = false;
         root.bannerText = text;
-        root.bannerBusy = busy;
+        root.bannerShown = true;
+        bannerHideTimer.interval = duration;
         bannerHideTimer.restart();
+        root.bannerFollowsDeck = followsDeck;
     }
     // LOAD pressed (short): open the picker for that deck; pressing LOAD of the
     // same deck again loads the highlighted track; LOAD of the other deck
@@ -313,11 +617,9 @@ Item {
     z: 1000
 
     onSearchTextChanged: {
-        if (!root.tracks)
-            return;
-        root.tracks.search(root.searchText);
-        root.currentRow = -1;
-        openTimer.restart(); // select the first result once the list has been refilled
+        if (root.searchText !== "")
+            turnSuggestionsOff();
+        applySearch();
     }
     // Physical keyboard (USB): type to search, arrows to move, Enter to load, Esc to back out.
     Keys.onPressed: event => {
@@ -325,7 +627,9 @@ Item {
             return;
         const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
         if (event.key === Qt.Key_Escape) {
-            if (root.searchText !== "")
+            if (root.warnGroup !== "")
+                root.cancelLoadWarning();
+            else if (root.searchText !== "")
                 root.searchText = "";
             else if (root.oskVisible)
                 root.oskVisible = false;
@@ -349,20 +653,62 @@ Item {
     }
 
     onOpenChanged: {
+        cancelLoadWarning();
         if (!open) {
+            clearFilters();
             root.searchText = "";
             root.oskVisible = false;
             return;
         }
         root.forceActiveFocus();
         root.refreshTick++;
+        // sticks swapped since the last time are picked up here
+        applySync(pickerTree.syncDevices());
         // reopen where the DJ left off (same playlist/crate), library the first time
         if (!root.tracks)
-            root.tracks = pickerTree.allTracks();
+            resetToLibrary();
         root.page = "tracks";
         openTimer.restart();
     }
 
+    // pending "this deck is playing" question: where and what would be loaded
+    property string warnGroup: ""
+    property var warnUrl: ""
+
+    // pressing LOAD of the other deck changes the target: the question no longer applies
+    Connections {
+        target: PickerState
+
+        function onGroupChanged() {
+            root.cancelLoadWarning();
+        }
+    }
+    Timer {
+        id: warnGuard
+
+        interval: 600
+    }
+    Mixxx.ControlProxy {
+        group: "[NdSamples]"
+        key: "pick"
+
+        onValueChanged: value => {
+            if (value > 0 && PickerState.enabled)
+                PickerState.openFor("[Sampler" + Math.round(value) + "]");
+        }
+    }
+    Instantiator {
+        id: playStates
+
+        model: 4
+
+        delegate: Mixxx.ControlProxy {
+            required property int index
+
+            group: "[Channel" + (index + 1) + "]"
+            key: "play"
+        }
+    }
     LibraryComponent.SourceTree {
         id: pickerTree
     }
@@ -412,18 +758,21 @@ Item {
 
         interval: 6000
 
-        onTriggered: root.bannerBusy = false
+        onTriggered: {
+            root.bannerShown = false;
+            root.bannerFollowsDeck = false;
+        }
     }
     onAnalyzerProgressChanged: {
-        if (!bannerBusy)
+        if (!bannerFollowsDeck)
             return;
         if (analyzerProgress >= 1) {
             root.refreshTick++;
-            root.bannerText = qsTr("✔ %1: rejilla y barra roja listas").arg(deckLabel(reanalyzeGroup));
+            root.bannerText = Lang.t("✔ %1: grid and red line ready", "✔ %1: rejilla y barra roja listas").arg(deckLabel(reanalyzeGroup));
             bannerHideTimer.interval = 2500;
             bannerHideTimer.restart();
         } else if (analyzerProgress >= 0) {
-            root.bannerText = qsTr("Reanalizando %1… %2%").arg(deckLabel(reanalyzeGroup)).arg(Math.round(analyzerProgress * 100));
+            root.bannerText = Lang.t("Re-analyzing %1… %2%", "Reanalizando %1… %2%").arg(deckLabel(reanalyzeGroup)).arg(Math.round(analyzerProgress * 100));
             bannerHideTimer.interval = 6000;
             bannerHideTimer.restart();
         }
@@ -530,12 +879,95 @@ Item {
         }
     }
 
+    // ---- warning before loading over a playing deck ------------------------
+    Rectangle {
+        anchors.fill: parent
+        color: "#c0000000"
+        visible: root.open && root.warnGroup !== ""
+        z: 20
+
+        // nothing behind the question can be touched
+        MouseArea {
+            anchors.fill: parent
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            border.color: "#e0606a"
+            border.width: 2
+            color: "#161a20"
+            height: warnColumn.implicitHeight + 28
+            radius: 16
+            width: Math.min(parent.width - 24, 460)
+
+            Column {
+                id: warnColumn
+
+                anchors.centerIn: parent
+                spacing: 12
+                width: parent.width - 28
+
+                Text {
+                    color: "#f2f5f7"
+                    font.bold: true
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 18
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Lang.t("%1 is playing", "El %1 está sonando").arg(root.deckLabel(root.warnGroup))
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    color: "#aab4bf"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Lang.t("Loading another track will cut the one that is playing.", "Cargar otra canción cortará la que está sonando.")
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                }
+                Row {
+                    spacing: 12
+                    width: parent.width
+
+                    Nahual.NButton {
+                        accent: "#62bfa9"
+                        fontSize: 15
+                        height: 48
+                        text: Lang.t("Cancel", "Cancelar")
+                        width: (parent.width - parent.spacing) / 2
+
+                        onTapped: root.cancelLoadWarning()
+                    }
+                    Nahual.NButton {
+                        accent: "#e0606a"
+                        fontSize: 15
+                        height: 48
+                        lit: true
+                        text: Lang.t("Load anyway", "Cargar de todos modos")
+                        width: (parent.width - parent.spacing) / 2
+
+                        onTapped: root.acceptLoadWarning()
+                    }
+                }
+                Text {
+                    color: "#7d8792"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 11
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Lang.t("FLX4: press the knob again to load · turn it or SHIFT+press to cancel", "FLX4: pulsa otra vez la perilla para cargar · gírala o SHIFT+pulsar para cancelar")
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+
     // ---- hold / re-analysis banner (always on top of the window) -----------
     Rectangle {
         id: banner
 
         readonly property bool holding: root.holdGroup !== "" && root.holdProgress > 0.12
-        readonly property bool shown: holding || root.bannerBusy
+        readonly property bool shown: holding || root.bannerShown
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -573,7 +1005,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: 15
             font.weight: Font.DemiBold
-            text: banner.holding ? (root.holdTrack ? qsTr("Mantén presionado para reanalizar esta canción…") : qsTr("Mantén LOAD para reanalizar %1…").arg(root.deckLabel(root.holdGroup))) : root.bannerText
+            text: banner.holding ? (root.holdTrack ? Lang.t("Keep holding to re-analyze this track…", "Mantén presionado para reanalizar esta canción…") : Lang.t("Hold LOAD to re-analyze %1…", "Mantén LOAD para reanalizar %1…").arg(root.deckLabel(root.holdGroup))) : root.bannerText
             width: parent.width - 32
             horizontalAlignment: Text.AlignHCenter
         }
@@ -650,7 +1082,7 @@ Item {
                         font.family: Theme.fontFamily
                         font.letterSpacing: 1
                         font.pixelSize: 16
-                        text: "DECK " + root.deckNumber
+                        text: root.sampleNumber > 0 ? "SAMPLE " + root.sampleNumber : "DECK " + root.deckNumber
                     }
                 }
                 Rectangle {
@@ -665,7 +1097,7 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: 14
                         font.weight: Font.DemiBold
-                        text: root.page === "tracks" ? qsTr("◀  Orígenes") : qsTr("✕  Cerrar")
+                        text: root.page === "tracks" ? Lang.t("◀  Sources", "◀  Orígenes") : Lang.t("✕  Close", "✕  Cerrar")
                     }
                     MouseArea {
                         id: backArea
@@ -682,13 +1114,59 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: 20
                     font.weight: Font.DemiBold
-                    text: root.page === "sources" ? qsTr("Elegir origen") : (root.sourceKind === "playlist" ? "☰  " : root.sourceKind === "crate" ? "▤  " : "♫  ") + root.sourceName
+                    text: root.page === "sources" ? Lang.t("Choose source", "Elegir origen") : (root.sourceKind === "all" ? "♫  " + Lang.t("Whole library", "Toda la biblioteca") : root.sourceName)
+                }
+                Rectangle {
+                    Layout.preferredHeight: 34
+                    Layout.preferredWidth: 130
+                    color: cleanArea.pressed ? "#3a3a40" : "#26262b"
+                    radius: 17
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        // Trash can drawn with shapes (font glyphs are missing on Android)
+                        Item {
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: 16
+                            width: 14
+
+                            Rectangle { color: "white"; height: 2; radius: 1; width: 14; y: 2 }
+                            Rectangle { color: "white"; height: 2; radius: 1; width: 6; x: 4; y: 0 }
+                            Rectangle {
+                                border.color: "white"
+                                border.width: 2
+                                color: "transparent"
+                                height: 11
+                                radius: 2
+                                width: 10
+                                x: 2
+                                y: 5
+                            }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "white"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            text: Lang.t("Clean", "Limpiar")
+                        }
+                    }
+                    MouseArea {
+                        id: cleanArea
+
+                        anchors.fill: parent
+
+                        onClicked: root.cleanMissing()
+                    }
                 }
                 Text {
                     color: Theme.lightGray2
                     font.family: Theme.fontFamily
                     font.pixelSize: 14
-                    text: root.page === "tracks" && view.model && root.currentRow >= 0 ? (root.currentRow + 1) + " / " + view.model.rowCount() : ""
+                    text: root.page !== "tracks" ? "" : root.suggestOn ? (root.suggestRow >= 0 ? (root.suggestRow + 1) + " / " + root.suggestions.length : "") : view.model && root.currentRow >= 0 ? (root.currentRow + 1) + " / " + view.model.rowCount() : ""
                 }
                 Rectangle {
                     Layout.preferredHeight: 34
@@ -735,7 +1213,7 @@ Item {
                         elide: Text.ElideLeft
                         font.family: Theme.fontFamily
                         font.pixelSize: 17
-                        text: root.searchText === "" ? qsTr("Buscar canción…") : root.searchText + (root.oskVisible ? "|" : "")
+                        text: root.searchText === "" ? Lang.t("Search tracks…", "Buscar canción…") : root.searchText + (root.oskVisible ? "|" : "")
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -761,6 +1239,35 @@ Item {
                         }
                     }
                 }
+                Nahual.NButton {
+                    Layout.preferredHeight: 38
+                    Layout.preferredWidth: 118
+                    accent: root.deckColor
+                    fontSize: 13
+                    glow: root.bpmQuery !== "" || root.bpmOpen
+                    lit: root.bpmQuery !== ""
+                    radius: 19
+                    text: root.bpmQuery !== "" ? root.bpmLabel : "BPM"
+
+                    onTapped: {
+                        root.turnSuggestionsOff();
+                        root.oskVisible = false;
+                        root.bpmOpen = !root.bpmOpen;
+                    }
+                }
+                Nahual.NButton {
+                    Layout.preferredHeight: 38
+                    Layout.preferredWidth: 124
+                    accent: "#62bfa9"
+                    fontSize: 13
+                    glow: root.suggestOn
+                    lit: root.suggestOn
+                    radius: 19
+                    text: Lang.t("Suggestions", "Sugerencias")
+                    visible: root.sampleNumber === 0
+
+                    onTapped: root.toggleSuggestions()
+                }
                 Rectangle {
                     Layout.preferredHeight: 38
                     Layout.preferredWidth: 110
@@ -773,7 +1280,7 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: 14
                         font.weight: Font.DemiBold
-                        text: root.oskVisible ? qsTr("Ocultar") : qsTr("Teclado")
+                        text: root.oskVisible ? Lang.t("Hide", "Ocultar") : Lang.t("Keyboard", "Teclado")
                     }
                     MouseArea {
                         id: kbToggle
@@ -785,6 +1292,69 @@ Item {
                 }
             }
 
+            // BPM ranges
+            RowLayout {
+                id: bpmRow
+
+                // tempo of the other deck at the moment the row is opened
+                readonly property var reference: root.bpmOpen ? root.referenceDeck() : null
+
+                Layout.fillWidth: true
+                spacing: 6
+                visible: root.page === "tracks" && root.bpmOpen
+
+                Repeater {
+                    model: {
+                        const ranges = [{"id": "all", "label": Lang.t("All", "Todas"), "query": ""}];
+                        const ref = bpmRow.reference;
+                        if (ref)
+                            ranges.push({
+                                "id": "near",
+                                "label": "≈ " + Math.round(ref.bpm) + " (" + root.deckLabel(ref.group) + ")",
+                                "query": "bpm:" + (ref.bpm * 0.96).toFixed(1) + "-" + (ref.bpm * 1.04).toFixed(1)
+                            });
+                        return ranges.concat([
+                            {"id": "low", "label": "< 128", "query": "bpm:<128"},
+                            {"id": "128", "label": "128–135", "query": "bpm:128-135.99"},
+                            {"id": "136", "label": "136–139", "query": "bpm:136-139.99"},
+                            {"id": "140", "label": "140–144", "query": "bpm:140-144.99"},
+                            {"id": "145", "label": "145+", "query": "bpm:>=145"}
+                        ]);
+                    }
+
+                    Nahual.NButton {
+                        required property var modelData
+                        readonly property bool chosen: modelData.id === "all" ? root.bpmQuery === "" : root.bpmId === modelData.id
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        Layout.preferredWidth: modelData.id === "near" ? 2 : 1
+                        accent: root.deckColor
+                        fontSize: 13
+                        glow: chosen
+                        lit: chosen
+                        radius: 18
+                        text: modelData.label
+
+                        onTapped: {
+                            if (modelData.id === "all")
+                                root.setBpmFilter("", "", "");
+                            else
+                                root.setBpmFilter(modelData.id, modelData.query, "BPM " + (modelData.id === "near" ? "≈ " + Math.round(bpmRow.reference.bpm) : modelData.label));
+                        }
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                color: "#62bfa9"
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+                text: root.suggestNote
+                visible: root.page === "tracks" && root.suggestOn
+            }
+
             // body: sources list or tracks table, and the keyboard beside the tracks
             RowLayout {
                 Layout.fillHeight: true
@@ -794,7 +1364,7 @@ Item {
             StackLayout {
                 Layout.fillHeight: true
                 Layout.fillWidth: true
-                currentIndex: root.page === "sources" ? 0 : 1
+                currentIndex: root.page === "sources" ? 0 : root.suggestOn ? 2 : 1
 
             ListView {
                 id: sourcesList
@@ -833,6 +1403,7 @@ Item {
                     required property int index
                     required property string kind
                     required property string name
+                    required property int srcId
                     required property int total
 
                     readonly property bool current: index === root.sourceRow
@@ -853,7 +1424,53 @@ Item {
                         Text {
                             color: srcCell.current ? root.deckColor : Theme.lightGray2
                             font.pixelSize: 22
-                            text: srcCell.kind === "playlist" ? "☰" : srcCell.kind === "crate" ? "▤" : srcCell.kind === "action" ? "⟳" : "♫"
+                            visible: srcCell.kind !== "playlist" && srcCell.kind !== "action"
+                            text: srcCell.kind === "crate" ? "▤" : "♫"
+                        }
+                        Item {
+                            Layout.preferredHeight: 16
+                            Layout.preferredWidth: 24
+                            visible: srcCell.kind === "action" && srcCell.srcId === -3
+
+                            Rectangle { color: srcCell.current ? root.deckColor : Theme.lightGray2; height: 2; radius: 1; width: 14; x: 5; y: 2 }
+                            Rectangle { color: srcCell.current ? root.deckColor : Theme.lightGray2; height: 2; radius: 1; width: 6; x: 9; y: 0 }
+                            Rectangle {
+                                border.color: srcCell.current ? root.deckColor : Theme.lightGray2
+                                border.width: 2
+                                color: "transparent"
+                                height: 11
+                                radius: 2
+                                width: 10
+                                x: 7
+                                y: 5
+                            }
+                        }
+                        // Playlist icon drawn with shapes (font glyph for ☰ is missing on Android)
+                        Column {
+                            Layout.preferredWidth: 24
+                            spacing: 4
+                            visible: srcCell.kind === "playlist" || (srcCell.kind === "action" && srcCell.srcId === -2)
+
+                            Repeater {
+                                model: 3
+
+                                Row {
+                                    spacing: 4
+
+                                    Rectangle {
+                                        color: srcCell.current ? root.deckColor : Theme.lightGray2
+                                        height: 3
+                                        radius: 1.5
+                                        width: 3
+                                    }
+                                    Rectangle {
+                                        color: srcCell.current ? root.deckColor : Theme.lightGray2
+                                        height: 3
+                                        radius: 1.5
+                                        width: 15
+                                    }
+                                }
+                            }
                         }
                         Text {
                             Layout.fillWidth: true
@@ -1054,6 +1671,97 @@ Item {
                     model: view.model
                 }
             }
+            ListView {
+                id: suggestList
+
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                model: root.suggestions
+                spacing: 4
+
+                ScrollBar.vertical: ScrollBar {
+                    policy: ScrollBar.AsNeeded
+                }
+                delegate: Rectangle {
+                    id: suggestion
+
+                    required property int index
+                    required property var modelData
+                    readonly property bool chosen: root.suggestRow === index
+
+                    border.color: root.deckColor
+                    border.width: chosen ? 2 : 0
+                    color: chosen ? Qt.alpha(root.deckColor, 0.2) : "#1f1f24"
+                    height: 52
+                    radius: 10
+                    width: ListView.view.width
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            Text {
+                                Layout.fillWidth: true
+                                color: "white"
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 15
+                                font.weight: suggestion.chosen ? Font.Bold : Font.DemiBold
+                                text: suggestion.modelData.title
+                                textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                color: Theme.lightGray2
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                text: suggestion.modelData.artist
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        Text {
+                            color: suggestion.modelData.distance <= 1 ? "#62bfa9" : suggestion.modelData.distance === 2 ? "#e3c062" : "#aab4bf"
+                            font.bold: true
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            text: root.matchName(suggestion.modelData.distance)
+                        }
+                        Text {
+                            Layout.preferredWidth: 52
+                            color: "white"
+                            font.pixelSize: 13
+                            horizontalAlignment: Text.AlignRight
+                            text: suggestion.modelData.bpm
+                        }
+                        Text {
+                            Layout.preferredWidth: 64
+                            color: root.deckColor
+                            font.bold: true
+                            font.pixelSize: 13
+                            horizontalAlignment: Text.AlignHCenter
+                            text: suggestion.modelData.keyText
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+
+                        onClicked: root.suggestRow = suggestion.index
+                        onDoubleClicked: {
+                            root.suggestRow = suggestion.index;
+                            root.loadCurrent();
+                        }
+                    }
+                }
+            }
 
             } // StackLayout
 
@@ -1085,7 +1793,7 @@ Item {
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
-                    text: root.page === "sources" ? qsTr("⟳ Perilla: elegir     ⏎ Perilla o LOAD: abrir     SHIFT+Perilla: cerrar") : qsTr("⟳ Perilla: elegir     ⏎ Perilla o LOAD: cargar     SHIFT+Perilla: orígenes")
+                    text: root.page === "sources" ? Lang.t("Turn knob: choose     Press knob or LOAD: open     SHIFT+press: close", "Girar perilla: elegir     Pulsar perilla o LOAD: abrir     SHIFT+pulsar: cerrar") : Lang.t("Turn knob: choose     Press knob or LOAD: load     SHIFT+press: sources", "Girar perilla: elegir     Pulsar perilla o LOAD: cargar     SHIFT+pulsar: orígenes")
                 }
                 Rectangle {
                     Layout.preferredHeight: 38
@@ -1099,7 +1807,7 @@ Item {
                         font.bold: true
                         font.family: Theme.fontFamily
                         font.pixelSize: 16
-                        text: root.page === "sources" ? qsTr("ABRIR") : qsTr("CARGAR")
+                        text: root.page === "sources" ? Lang.t("OPEN", "ABRIR") : Lang.t("LOAD", "CARGAR")
                     }
                     MouseArea {
                         id: loadArea

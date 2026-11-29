@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+#include <functional>
 #include <QObject>
 #include <memory>
 
@@ -141,6 +143,13 @@ class LibraryControl : public QObject {
 
   private:
     Library* m_pLibrary;
+
+    // NahualDeck: one-button searches in the Tracks view (BPM ranges and tracks that mix
+    // with the other deck), used by the buttons under the search box of the skin
+    void createQuickFilterControls();
+    void addQuickFilter(const QString& key, std::function<QString()> query);
+    static QString suggestionQuery(int deck);
+    std::vector<std::unique_ptr<ControlPushButton>> m_quickFilters;
 
     // Simulate pressing a key on the keyboard
     void emitKeyEvent(QKeyEvent&& event);

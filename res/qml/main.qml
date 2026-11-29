@@ -1,4 +1,6 @@
 import "." as Skin
+import "Nahual" as Nahual
+import "Lang"
 import Mixxx 1.0 as Mixxx
 import QtQuick 2.12
 import QtQuick.Controls
@@ -87,11 +89,10 @@ ApplicationWindow {
                 }
             }
         ]
-        Image {
+        Nahual.NLogo {
             id: logo
             anchors.horizontalCenter: parent.horizontalCenter
-            source: "qrc:/images/mixxx-icon-logo-symbolic.svg"
-            // height: 64
+            size: Math.round(Math.min(root.width, root.height) * 0.32)
             opacity: 0
             y: root.height / 2
 
@@ -106,12 +107,25 @@ ApplicationWindow {
         Text {
             id: text
             opacity: 0
-            y: logo.y + logo.height*2
+            y: logo.y + logo.height + 12
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.topMargin: 20
-            font.pixelSize: 12
-            color: Theme.lightGray3
-            text: "DJ your way"
+            font.pixelSize: 24
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            color: "#f2f5f7"
+            textFormat: Text.StyledText
+            text: "Nahual<font color=\"#2ee6c0\">Deck</font>"
+
+            // unofficial fork: keep saying what it is built on
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.bottom
+                anchors.topMargin: 4
+                color: Theme.lightGray3
+                font.pixelSize: 12
+                text: Lang.t("Based on Mixxx", "Basado en Mixxx")
+            }
             Behavior on opacity {
                 SequentialAnimation {
                     PauseAnimation { duration: 1000 }

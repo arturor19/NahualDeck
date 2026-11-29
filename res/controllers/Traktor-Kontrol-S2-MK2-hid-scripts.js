@@ -181,7 +181,7 @@ TraktorS2MK2.registerInputPackets = function() {
     MessageShort.addControl("[EffectRack1_EffectUnit1]", "group_[Channel2]_enable", 0x0E, "B", 0x02);
     MessageShort.addControl("[EffectRack1_EffectUnit2]", "group_[Channel2]_enable", 0x0E, "B", 0x01);
 
-    MessageShort.addControl("[Skin]", "show_maximized_library", 0x0F, "B", 0x04, false, this.toggleButton);
+    MessageShort.addControl("[Skin]", "show_maximized_library", 0x0F, "B", 0x04, false, this.browsePush);
 
     MessageShort.addControl("[Microphone]", "talkover", 0x0A, "B", 0x08, false, this.toggleButton);
 
@@ -541,6 +541,21 @@ TraktorS2MK2.samplerGainKnob = function(field) {
     }
 };
 
+// Browse knob push: with the QML interface (the phone) it picks in the Load list, and with
+// SHIFT it goes back. Elsewhere it maximizes the library, as before.
+TraktorS2MK2.hasQmlUi = function() {
+    return engine.getValue("[Skin]", "fx_picker_available") > 0;
+};
+
+TraktorS2MK2.browsePush = function(field) {
+    if (!TraktorS2MK2.hasQmlUi()) {
+        TraktorS2MK2.toggleButton(field);
+        return;
+    }
+    var shifted = TraktorS2MK2.shiftPressed["[Channel1]"] || TraktorS2MK2.shiftPressed["[Channel2]"];
+    engine.setValue("[Library]", shifted ? "MoveFocusBackward" : "GoToItem", field.value > 0 ? 1 : 0);
+};
+
 TraktorS2MK2.toggleButton = function(field) {
     if (field.value > 0) {
         script.toggleControl(field.group, field.name);
@@ -854,6 +869,13 @@ TraktorS2MK2.setPadMode = function(group, padMode) {
     });
 
     TraktorS2MK2.currentPadMode[group] = padMode;
+
+    if (TraktorS2MK2.hasQmlUi()) {
+        // 11 hot cue, 12 intro/outro, 13 sampler (below 11: pad modes of the DDJ-FLX4)
+        var tabControl = "pad_tab_" + (group === "[Channel1]" ? 1 : 2);
+        engine.setValue("[Skin]", tabControl, 0);
+        engine.setValue("[Skin]", tabControl, 11 + padMode);
+    }
 };
 
 TraktorS2MK2.hotcueButton = function(buttonNumber, group, value) {
@@ -1276,7 +1298,9 @@ TraktorS2MK2.browseEncoder = function(field) {
     if (TraktorS2MK2.shiftPressed["[Channel1]"] || TraktorS2MK2.shiftPressed["[Channel2]"]) {
         delta *= 5;
     }
-    engine.setValue("[Playlist]", "SelectTrackKnob", delta);
+    // [Library],MoveVertical works with both interfaces; the old SelectTrackKnob only moves
+    // the table of the desktop widgets
+    engine.setValue("[Library]", "MoveVertical", delta);
 };
 
 TraktorS2MK2.scalerParameter = function(group, name, value) {

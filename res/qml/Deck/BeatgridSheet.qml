@@ -1,3 +1,4 @@
+import "../Lang"
 import "../Picker"
 import "../Theme"
 import Mixxx 1.0 as Mixxx
@@ -123,7 +124,7 @@ Popup {
                 font.family: Theme.fontFamily
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
-                text: qsTr("Ajuste de rejilla")
+                text: Lang.t("Beat grid", "Ajuste de rejilla")
             }
             Text {
                 color: Theme.lightGray2
@@ -144,7 +145,7 @@ Popup {
             color: "#ff5a6e"
             font.bold: true
             font.pixelSize: 13
-            text: qsTr("BARRA ROJA (inicio del compás)")
+            text: Lang.t("RED LINE (start of the bar)", "BARRA ROJA (inicio del compás)")
         }
         RowLayout {
             Layout.fillWidth: true
@@ -153,17 +154,17 @@ Popup {
             SheetButton {
                 accent: "#7a2433"
                 ctrlKey: "beats_bar_shift_earlier"
-                label: qsTr("◀  Atrás 1 beat")
+                label: Lang.t("◀  Back 1 beat", "◀  Atrás 1 beat")
             }
             SheetButton {
                 accent: "#a8283f"
                 ctrlKey: "beats_bar_set_here"
-                label: qsTr("Aquí = 1")
+                label: Lang.t("Here = 1", "Aquí = 1")
             }
             SheetButton {
                 accent: "#7a2433"
                 ctrlKey: "beats_bar_shift_later"
-                label: qsTr("Adelante 1 beat  ▶")
+                label: Lang.t("Forward 1 beat  ▶", "Adelante 1 beat  ▶")
             }
         }
 
@@ -172,7 +173,7 @@ Popup {
             color: Theme.lightGray2
             font.bold: true
             font.pixelSize: 13
-            text: qsTr("MEDIA BEAT (½) — corrige rejillas desfasadas")
+            text: Lang.t("HALF BEAT (½) — fixes off-beat grids", "MEDIA BEAT (½) — corrige rejillas desfasadas")
         }
         RowLayout {
             Layout.fillWidth: true
@@ -180,11 +181,11 @@ Popup {
 
             SheetButton {
                 ctrlKey: "beats_translate_half_earlier"
-                label: qsTr("◀  Atrás ½")
+                label: Lang.t("◀  Back ½", "◀  Atrás ½")
             }
             SheetButton {
                 ctrlKey: "beats_translate_half_later"
-                label: qsTr("Adelante ½  ▶")
+                label: Lang.t("Forward ½  ▶", "Adelante ½  ▶")
             }
         }
 
@@ -193,7 +194,7 @@ Popup {
             color: Theme.lightGray2
             font.bold: true
             font.pixelSize: 13
-            text: qsTr("REJILLA COMPLETA (ajuste fino)")
+            text: Lang.t("WHOLE GRID (fine tune)", "REJILLA COMPLETA (ajuste fino)")
         }
         RowLayout {
             Layout.fillWidth: true
@@ -201,11 +202,11 @@ Popup {
 
             SheetButton {
                 ctrlKey: "beats_translate_earlier"
-                label: qsTr("◀  Atrás")
+                label: Lang.t("◀  Back", "◀  Atrás")
             }
             SheetButton {
                 ctrlKey: "beats_translate_later"
-                label: qsTr("Adelante  ▶")
+                label: Lang.t("Forward  ▶", "Adelante  ▶")
             }
         }
 
@@ -219,11 +220,11 @@ Popup {
             SheetButton {
                 accent: "#1f5f3f"
                 ctrlKey: "beats_fit_to_detected"
-                label: qsTr("Ajustar a golpes")
+                label: Lang.t("Fit to beats", "Ajustar a golpes")
             }
             SheetButton {
                 accent: "#4a3a8a"
-                label: qsTr("Reanalizar")
+                label: Lang.t("Re-analyze", "Reanalizar")
 
                 onClicked: {
                     PickerState.reanalyzeRequested(root.group);
@@ -232,7 +233,7 @@ Popup {
             }
             SheetButton {
                 ctrlKey: "beats_undo_adjustment"
-                label: qsTr("Deshacer")
+                label: Lang.t("Undo", "Deshacer")
             }
         }
     }

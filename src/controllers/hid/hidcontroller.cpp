@@ -151,7 +151,12 @@ int HidController::open(const QString& resourcePath) {
                 usbDevice,
                 pendingIntent);
         // Wait for permission
-        if (!mixxx::android::waitForPermission(usbDevice)) {
+        // The device in the answer is another Java object, so the wait may not recognize it:
+        // what counts is whether the permission is there now.
+        if (!mixxx::android::waitForPermission(usbDevice) &&
+                !usbManager.callMethod<jboolean>("hasPermission",
+                        "(Landroid/hardware/usb/UsbDevice;)Z",
+                        usbDevice)) {
             qDebug() << "access to device wasn't granted";
             return -1;
         }

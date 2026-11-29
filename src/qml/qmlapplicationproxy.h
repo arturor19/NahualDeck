@@ -65,6 +65,14 @@ class QmlApplicationProxy : public QObject {
     Q_INVOKABLE QString menuShortcut(
             const QString& command, const QString& defaultShortcut) const;
     Q_INVOKABLE void reloadSkin();
+    // Live check (Android only, false elsewhere): controllers are only enumerated at
+    // start-up, so the UI needs this to notice that one was plugged in or removed.
+    Q_INVOKABLE bool isMidiDeviceConnected(const QString& namePart) const;
+    // Same for controllers that are not MIDI devices, by USB vendor and product id
+    Q_INVOKABLE bool isUsbDeviceConnected(int vendorId, int productId) const;
+    // Copy of an audio file kept by the app for a SAMPLER pad (see PadSamples):
+    // returns the URL of the copy, or an empty URL if it could not be made.
+    Q_INVOKABLE QUrl importSample(const QUrl& source) const;
 
     static QmlApplicationProxy* create(QQmlEngine* pQmlEngine, QJSEngine* pJsEngine);
     static void registerUserSettings(UserSettingsPointer pConfig) {

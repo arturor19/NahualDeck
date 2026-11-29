@@ -32,6 +32,68 @@ constexpr float kKickStemHeight = 10.f;
 constexpr float kKickStemWidth = 2.f;
 constexpr float kKickCapWidth = 9.f;
 constexpr float kKickCapHeight = 3.f;
+const QColor kNumberBoxColor(0, 0, 0, 0xD0);
+const QColor kNumberColor(0xFF, 0xFF, 0xFF);
+const QColor kFirstNumberColor(0xFF, 0x50, 0x50);
+constexpr float kDigitWidth = 9.f;
+constexpr float kDigitHeight = 16.f;
+constexpr float kDigitStroke = 2.5f;
+constexpr float kDigitPadding = 3.f;
+
+// The segments of a seven segment display, as bits
+enum Segment {
+    kTop = 1,
+    kTopRight = 2,
+    kBottomRight = 4,
+    kBottom = 8,
+    kBottomLeft = 16,
+    kTopLeft = 32,
+    kMiddle = 64,
+};
+// digits 1 to 4
+constexpr int kDigits[kBeatsPerBar] = {
+        kTopRight | kBottomRight,
+        kTop | kTopRight | kMiddle | kBottomLeft | kBottom,
+        kTop | kTopRight | kMiddle | kBottomRight | kBottom,
+        kTopLeft | kMiddle | kTopRight | kBottomRight,
+};
+
+int segmentCount(int digit) {
+    int count = 0;
+    for (int bits = kDigits[digit - 1]; bits != 0; bits >>= 1) {
+        count += bits & 1;
+    }
+    return count;
+}
+
+void addDigit(VertexUpdater* pUpdater, int digit, float x, float y) {
+    const int segments = kDigits[digit - 1];
+    const float right = x + kDigitWidth;
+    const float middle = y + kDigitHeight / 2;
+    const float bottom = y + kDigitHeight;
+    const float half = kDigitStroke / 2;
+    if (segments & kTop) {
+        pUpdater->addRectangle({x, y}, {right, y + kDigitStroke});
+    }
+    if (segments & kTopRight) {
+        pUpdater->addRectangle({right - kDigitStroke, y}, {right, middle});
+    }
+    if (segments & kBottomRight) {
+        pUpdater->addRectangle({right - kDigitStroke, middle}, {right, bottom});
+    }
+    if (segments & kBottom) {
+        pUpdater->addRectangle({x, bottom - kDigitStroke}, {right, bottom});
+    }
+    if (segments & kBottomLeft) {
+        pUpdater->addRectangle({x, middle}, {x + kDigitStroke, bottom});
+    }
+    if (segments & kTopLeft) {
+        pUpdater->addRectangle({x, y}, {x + kDigitStroke, middle});
+    }
+    if (segments & kMiddle) {
+        pUpdater->addRectangle({x, middle - half}, {right, middle + half});
+    }
+}
 } // namespace
 
 namespace allshader {
@@ -55,6 +117,14 @@ WaveformRenderBeat::WaveformRenderBeat(WaveformWidgetRenderer* waveformWidget,
     m_pKickNode = pKickNode.get();
     m_pKickNode->initForRectangles<UniColorMaterial>(0);
     appendChildNode(std::move(pKickNode));
+
+    // in this order: the digits are drawn over their boxes
+    for (auto* ppNode : {&m_pNumberBoxNode, &m_pNumberNode, &m_pFirstNumberNode}) {
+        auto pNode = std::make_unique<GeometryNode>();
+        *ppNode = pNode.get();
+        pNode->initForRectangles<UniColorMaterial>(0);
+        appendChildNode(std::move(pNode));
+    }
 }
 
 void WaveformRenderBeat::setup(const QDomNode& node, const SkinContext& skinContext) {
@@ -76,6 +146,97 @@ void WaveformRenderBeat::preprocess() {
         m_pBarNode->markDirtyGeometry();
         m_pKickNode->geometry().allocate(0);
         m_pKickNode->markDirtyGeometry();
+        clearNumbers();
+    }
+}
+
+double WaveformRenderBeat::previewFrames() {
+    if (!m_editorControlsResolved && !m_waveformRenderer->getGroup().isEmpty()) {
+        m_editorControlsResolved = true;
+        // only the first two decks have them
+        m_pShowNumbers = std::make_unique<ControlProxy>(m_waveformRenderer->getGroup(),
+                QStringLiteral("beatedit_numbers"),
+                nullptr,
+                ControlFlag::AllowMissingOrInvalid);
+        m_pPreview = std::make_unique<ControlProxy>(m_waveformRenderer->getGroup(),
+                QStringLiteral("beatedit_preview"),
+                nullptr,
+                ControlFlag::AllowMissingOrInvalid);
+    }
+    return m_pPreview && m_pPreview->valid() ? m_pPreview->get() : 0.0;
+}
+
+void WaveformRenderBeat::clearNumbers() {
+    for (auto* pNode : {m_pNumberBoxNode, m_pNumberNode, m_pFirstNumberNode}) {
+        pNode->geometry().allocate(0);
+        pNode->markDirtyGeometry();
+    }
+}
+
+void WaveformRenderBeat::updateNumberNodes(
+        ::WaveformRendererAbstract::PositionSource positionType,
+        mixxx::audio::FramePos startPosition,
+        mixxx::audio::FramePos endPosition,
+        double previewOffset,
+        float devicePixelRatio) {
+    if (m_isSlipRenderer || !m_pShowNumbers || !m_pShowNumbers->valid() ||
+            !m_pShowNumbers->toBool()) {
+        clearNumbers();
+        return;
+    }
+    const mixxx::BeatsPointer pBeats = m_waveformRenderer->getTrackInfo()->getBeats();
+    const auto firstBeat = pBeats->cfirstmarker();
+    const int barOffset = m_waveformRenderer->getBarOffset();
+    // 1 to 4, the 1 on the red bar lines
+    const auto numberOf = [&firstBeat, barOffset](const mixxx::Beats::ConstIterator& it) {
+        const int beatIndex = it - firstBeat - barOffset;
+        return ((beatIndex % kBeatsPerBar) + kBeatsPerBar) % kBeatsPerBar + 1;
+    };
+    const auto first = pBeats->iteratorFrom(startPosition);
+
+    int boxes = 0;
+    int whiteRects = 0;
+    int redRects = 0;
+    for (auto it = first; it != pBeats->cend() && *it <= endPosition; ++it) {
+        const int number = numberOf(it);
+        ++boxes;
+        (number == 1 ? redRects : whiteRects) += segmentCount(number);
+    }
+    const int numVerticesPerRect = 6;
+    m_pNumberBoxNode->geometry().allocate(boxes * numVerticesPerRect);
+    m_pNumberNode->geometry().allocate(whiteRects * numVerticesPerRect);
+    m_pFirstNumberNode->geometry().allocate(redRects * numVerticesPerRect);
+    VertexUpdater boxUpdater{m_pNumberBoxNode->geometry().vertexDataAs<Geometry::Point2D>()};
+    VertexUpdater whiteUpdater{m_pNumberNode->geometry().vertexDataAs<Geometry::Point2D>()};
+    VertexUpdater redUpdater{
+            m_pFirstNumberNode->geometry().vertexDataAs<Geometry::Point2D>()};
+
+    // at the bottom: the kick marks are at the top
+    const float boxHeight = kDigitHeight + 2 * kDigitPadding;
+    const float top = m_waveformRenderer->getBreadth() - boxHeight - 2.f;
+    for (auto it = first; it != pBeats->cend() && *it <= endPosition; ++it) {
+        double x = m_waveformRenderer->transformSamplePositionInRendererWorld(
+                (it->value() + previewOffset) * mixxx::kEngineChannelOutputCount,
+                positionType);
+        x = qRound(x * devicePixelRatio) / devicePixelRatio;
+        // right of the beat line, so that the line stays visible
+        const float left = static_cast<float>(x) + 3.f;
+        boxUpdater.addRectangle({left, top},
+                {left + kDigitWidth + 2 * kDigitPadding, top + boxHeight});
+        const int number = numberOf(it);
+        addDigit(number == 1 ? &redUpdater : &whiteUpdater,
+                number,
+                left + kDigitPadding,
+                top + kDigitPadding);
+    }
+    const std::pair<GeometryNode*, QColor> nodes[] = {
+            {m_pNumberBoxNode, kNumberBoxColor},
+            {m_pNumberNode, kNumberColor},
+            {m_pFirstNumberNode, kFirstNumberColor}};
+    for (const auto& [pNode, color] : nodes) {
+        pNode->markDirtyGeometry();
+        pNode->material().setUniform(1, color);
+        pNode->markDirtyMaterial();
     }
 }
 
@@ -135,6 +296,12 @@ bool WaveformRenderBeat::preprocessInner() {
 
     const float rendererBreadth = m_waveformRenderer->getBreadth();
 
+    // while the grid is dragged in the beat grid editor, its lines are drawn this far
+    // away; the beats that will be visible there are the ones this far back
+    const double previewOffset = previewFrames();
+    const mixxx::audio::FramePos gridStart = startPosition - previewOffset;
+    const mixxx::audio::FramePos gridEnd = endPosition - previewOffset;
+
     const int numVerticesPerLine = 6; // 2 triangles
 
     // Count the number of beats in the range to reserve space in the m_vertices vector.
@@ -153,8 +320,8 @@ bool WaveformRenderBeat::preprocessInner() {
 
     int numBeatsInRange = 0;
     int numBarsInRange = 0;
-    for (auto it = trackBeats->iteratorFrom(startPosition);
-            it != trackBeats->cend() && *it <= endPosition;
+    for (auto it = trackBeats->iteratorFrom(gridStart);
+            it != trackBeats->cend() && *it <= gridEnd;
             ++it) {
         if (isBarStart(it)) {
             numBarsInRange++;
@@ -179,14 +346,15 @@ bool WaveformRenderBeat::preprocessInner() {
             ? rendererBreadth / static_cast<float>(mixxx::kMaxSupportedStems)
             : rendererBreadth;
 
-    for (auto it = trackBeats->iteratorFrom(startPosition);
-            it != trackBeats->cend() && *it <= endPosition;
+    for (auto it = trackBeats->iteratorFrom(gridStart);
+            it != trackBeats->cend() && *it <= gridEnd;
             ++it) {
         const bool barStart = isBarStart(it);
         const float lineWidth = barStart ? kBarLineWidth : 1.f;
         VertexUpdater& updater = barStart ? barVertexUpdater : vertexUpdater;
 
-        double beatPosition = it->toEngineSamplePos();
+        double beatPosition =
+                it->toEngineSamplePos() + previewOffset * mixxx::kEngineChannelOutputCount;
         double xBeatPoint =
                 m_waveformRenderer->transformSamplePositionInRendererWorld(
                         beatPosition, positionType);
@@ -225,6 +393,7 @@ bool WaveformRenderBeat::preprocessInner() {
     m_pBarNode->markDirtyMaterial();
 
     updateKickNode(positionType, startPosition, endPosition, devicePixelRatio);
+    updateNumberNodes(positionType, gridStart, gridEnd, previewOffset, devicePixelRatio);
 
     return true;
 }

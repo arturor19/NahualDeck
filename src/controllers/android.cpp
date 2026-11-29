@@ -31,10 +31,13 @@ const QJniObject& getIntent() {
     QJniObject context = QNativeInterface::QAndroidApplication::context();
 
     s_usbManager = QJniObject("org/mixxx/UsbPermission");
-    jint FLAG_IMMUTABLE =
+    // Mutable on purpose: UsbManager adds the device and the answer to this intent. With an
+    // immutable one they never arrive. Android 14 only allows a mutable one if the intent
+    // is explicit, hence setPackage() below.
+    jint FLAG_MUTABLE =
             QJniObject::getStaticField<jint>(
                     "android/app/PendingIntent",
-                    "FLAG_IMMUTABLE");
+                    "FLAG_MUTABLE");
     QtJniTypes::String ACTION_USB_PERMISSION =
             QJniObject::fromString("org.mixxx.permissions.USB_PERMISSION");
     QtJniTypes::Intent intent = QJniObject("android/content/Intent",
@@ -43,6 +46,13 @@ const QJniObject& getIntent() {
     if (!intent.isValid()) {
         __android_log_print(ANDROID_LOG_WARN, "mixxx", "pending intent is invalid!");
     }
+    // (a plain QJniObject: the typed wrapper has no callObjectMethod)
+    const QJniObject packageName =
+            context.callObjectMethod("getPackageName", "()Ljava/lang/String;");
+    QJniObject(intent.object<jobject>())
+            .callObjectMethod("setPackage",
+                    "(Ljava/lang/String;)Landroid/content/Intent;",
+                    packageName.object<jstring>());
     s_intent =
             QJniObject::callStaticMethod<jobject>("android/app/PendingIntent",
                     "getBroadcast",
@@ -51,7 +61,7 @@ const QJniObject& getIntent() {
                     context,
                     0,
                     intent,
-                    FLAG_IMMUTABLE);
+                    FLAG_MUTABLE);
 
     if (!s_intent.isValid()) {
         __android_log_print(ANDROID_LOG_WARN, "mixxx", "pending intent is invalid!");

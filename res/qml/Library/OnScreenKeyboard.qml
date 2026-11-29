@@ -1,3 +1,4 @@
+import "../Lang"
 import QtQuick
 import QtQuick.Layouts
 import "../Theme"
@@ -121,7 +122,7 @@ Rectangle {
                 Key {
                     Layout.preferredWidth: 1.6
                     fontSize: 15
-                    label: qsTr("Borrar")
+                    label: Lang.t("Delete", "Borrar")
                     repeats: true
                     visible: letterRow.index === root.letterRows.length - 1
 
@@ -137,21 +138,21 @@ Rectangle {
             Key {
                 Layout.preferredWidth: 1.4
                 fontSize: 15
-                label: qsTr("Cerrar")
+                label: Lang.t("Close", "Cerrar")
 
                 onActivated: root.closeRequested()
             }
             Key {
                 Layout.preferredWidth: 1.4
                 fontSize: 15
-                label: qsTr("Limpiar")
+                label: Lang.t("Clear", "Limpiar")
 
                 onActivated: root.clearAll()
             }
             Key {
                 Layout.preferredWidth: 4
                 fontSize: 15
-                label: qsTr("Espacio")
+                label: Lang.t("Space", "Espacio")
 
                 onActivated: root.typed(" ")
             }
@@ -159,7 +160,7 @@ Rectangle {
                 Layout.preferredWidth: 1.8
                 fontSize: 16
                 highlighted: true
-                label: qsTr("Buscar")
+                label: Lang.t("Search", "Buscar")
 
                 onActivated: root.accepted()
             }
