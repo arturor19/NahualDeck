@@ -72,15 +72,20 @@ class BeatEditorTest : public BaseSignalPathTest {
         return pBeats->findClosestBeat(mixxx::audio::FramePos(1000)).value() - 1000;
     }
 
+    // the loudest sample of the main output during the last call of level()
+    double m_peak{0};
+
     // loudness of the main output over about one and a half seconds
     double level() {
         double sum = 0;
+        m_peak = 0;
         constexpr int kBuffers = 250;
         for (int i = 0; i < kBuffers; ++i) {
             ProcessBuffer();
             const auto main = m_pEngineMixer->getMainBuffer();
             for (std::size_t s = 0; s < kProcessBufferSize; ++s) {
                 sum += main[s] * main[s];
+                m_peak = std::max(m_peak, std::fabs(static_cast<double>(main[s])));
             }
             QCoreApplication::processEvents();
         }
@@ -142,6 +147,7 @@ TEST_F(BeatEditorTest, theMetronomeClicksOnlyWhileItIsOn) {
 
     set("beatedit_metronome", 1);
     const double playing = level();
+    const double clickPeak = m_peak;
     // reported, to tell the user where the click can be heard
     set("volume", 0);
     level(); // let the fader ramp
@@ -150,12 +156,15 @@ TEST_F(BeatEditorTest, theMetronomeClicksOnlyWhileItIsOn) {
     set("play", 0);
     level(); // let it stop
     const double paused = level();
-    printf("metronome on the main output: playing %.5f, fader down %.5f, paused %.5f\n",
+    printf("metronome on the main output: peak %.3f, playing %.5f, fader down %.5f, "
+           "paused %.5f\n",
+            clickPeak,
             playing,
             faderDown,
             paused);
-    // short clicks: little level over the whole time, but nothing without them
-    EXPECT_GT(playing, 100 * silent + 0.0005);
+    // loud enough to be heard over music: no more than 8 dB below full scale
+    EXPECT_GT(clickPeak, 0.4);
+    EXPECT_LT(clickPeak, 1.0);
     // the fader does not hold the click back (the editor warns about it)
     EXPECT_NEAR(faderDown, playing, 0.2 * playing);
     EXPECT_LT(paused, 1e-5);
@@ -164,4 +173,8 @@ TEST_F(BeatEditorTest, theMetronomeClicksOnlyWhileItIsOn) {
     set("beatedit_metronome", 0);
     level();
     EXPECT_LT(level(), 1e-5);
+
+    set("beatedit_metronome", 1);
+    level();
+    EXPECT_GT(m_peak, 0.4);
 }

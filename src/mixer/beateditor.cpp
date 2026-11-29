@@ -6,6 +6,7 @@
 #include "effects/backends/effectmanifest.h"
 #include "effects/backends/effectsbackendmanager.h"
 #include "effects/effectchain.h"
+#include "effects/effectparameter.h"
 #include "effects/effectslot.h"
 #include "effects/effectsmanager.h"
 #include "mixer/playerinfo.h"
@@ -17,6 +18,9 @@ namespace {
 
 constexpr int kMetronomeSlot = 1; // second slot, PAD FX uses the first
 const QString kMetronomeId = QStringLiteral("org.mixxx.effects.metronome");
+// the effect's own level: the click peaks about 4 dB below full scale, to be heard
+// over music
+constexpr double kClickGainDb = 0.0;
 
 QString deckGroup(int deckIndex) {
     return QStringLiteral("[Channel%1]").arg(deckIndex + 1);
@@ -127,6 +131,17 @@ void BeatEditor::setMetronome(int deckIndex, bool on) {
     }
     for (const auto& output : {QStringLiteral("[Master]"), QStringLiteral("[Headphone]")}) {
         setControl(unit, QStringLiteral("group_%1_enable").arg(output), 0);
+    }
+    // after loading: the level is linked to the slot's meta knob, which starts at zero
+    // and would leave the click 24 dB down
+    for (const auto& parameterMap : {pSlot->getLoadedParameters(), pSlot->getHiddenParameters()}) {
+        for (const auto& parameters : parameterMap) {
+            for (const auto& pParameter : parameters) {
+                if (pParameter->manifest()->id() == QLatin1String("gain")) {
+                    pParameter->setValue(kClickGainDb);
+                }
+            }
+        }
     }
     setControl(slot, QStringLiteral("enabled"), 1);
 }
