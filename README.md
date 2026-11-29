@@ -1,86 +1,119 @@
-# Mixxx
+# NahualDeck
 
-[![GitHub latest tag](https://img.shields.io/github/tag/mixxxdj/mixxx.svg)](https://mixxx.org/download)
-[![Packaging status](https://repology.org/badge/tiny-repos/mixxx.svg)](https://repology.org/metapackage/mixxx/versions)
-[![Build status](https://github.com/mixxxdj/mixxx/actions/workflows/build.yml/badge.svg)](https://github.com/mixxxdj/mixxx/actions/workflows/build.yml)
-[![Coverage status](https://coveralls.io/repos/github/mixxxdj/mixxx/badge.svg)](https://coveralls.io/github/mixxxdj/mixxx)
-[![Zulip chat](https://img.shields.io/badge/zulip-join_chat-brightgreen.svg)](https://mixxx.zulipchat.com)
-[![Donate](https://img.shields.io/opencollective/all/mixxx?label=Donate)](https://mixxx.org/donate)
+> *Texto escrito por un agente de IA (inicio del texto generado).*
 
-[Mixxx] is Free DJ software that gives you everything you need to perform live
-DJ mixes. Mixxx works on GNU/Linux, Windows, and macOS.
+**NahualDeck es una app para mezclar música en Android, basada en [Mixxx](https://mixxx.org).**
+Tiene pantallas pensadas para el teléfono, en inglés o en español, para mezclar tocando la
+pantalla o con una controladora Pioneer DDJ-FLX4.
 
-## Quick Start
+**No es una versión oficial de Mixxx** y no tiene relación con su equipo. Si algo falla,
+repórtalo [aquí](https://github.com/arturor19/NahualDeck/issues), no al proyecto Mixxx.
 
-To get started with Mixxx:
+*NahualDeck is an experimental Android DJ app based on Mixxx, with touch screens designed for
+phones (English and Spanish). It is not an official Mixxx build.*
 
-1. For live use, [download the latest stable version][download-stable].
-2. For experimentation and testing, [download a development release][download-testing].
-3. To live on the bleeding edge, clone the repo: `git clone https://github.com/mixxxdj/mixxx.git`
+## Estado: versión de prueba
 
-## Bug tracker
+Puede fallar o cerrarse: **no la uses en un evento**. La descarga está en
+[Releases](https://github.com/arturor19/NahualDeck/releases), con sus instrucciones de
+instalación.
 
-The Mixxx team uses [Github Issues][issues] to manage Mixxx development.
+Se ha probado en **un solo teléfono**, un POCO X5 Pro con Android 14.
 
-Have a bug or feature request? [File a bug on Github][fileabug].
+## Qué agrega
 
-Want to get involved in Mixxx development? Assign yourself a bug from the [easy
-bug list][easybugs] and get started!
+| Función | Detalle |
+|---|---|
+| **Vistas de mezcla** | Táctil (con mezclador) y para usar con la FLX4. Cargar canciones con buscador, filtro por BPM y sugerencias |
+| **Mezclador táctil** | GAIN, ecualizador, perilla FX, faders, crossfader, medidores de nivel antes del fader y aviso de saturación |
+| **PAD FX 1 y 2** | 16 pads por deck: rolls y efectos mientras se mantienen. Se puede elegir qué hace cada uno |
+| **Sampler** | 8 samples compartidos por los dos decks, que se guardan en la app |
+| **Editor de beats** | Pantalla completa: beats numerados 1–4, arrastrar la rejilla, ajustes finos, BPM, TAP, deshacer y metrónomo |
+| **Rejillas verificadas** | Un botón anota las rejillas que revisaste, para estudiar cómo mejorar el análisis |
+| **Ondas RGB** | Bajos en rojo, medios en verde y agudos en azul; la barra del compás en amarillo |
+| **Memoria USB** | Las unidades conectadas aparecen al cargar canciones |
 
-## Building Mixxx
+### Lo que falta por confirmar o conviene saber
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for build instructions, code style
-guidelines, and how to open a pull request.
+- **Cierre conocido:** el 28 de noviembre de 2026, en el primer arranque después de una
+  actualización, la app se cerró una vez (`SIGSEGV` en un hilo de limpieza de memoria de
+  Android). Android la volvió a abrir y funcionó. La causa no se conoce todavía.
+- **Metrónomo:** el clic sale por la salida principal **aunque el fader del deck esté abajo**.
+- **Pioneer DDJ-FLX4:** las señales MIDI de los pads de PAD FX no se han confirmado con la
+  controladora.
+- **Traktor Kontrol S2 MK2:** el soporte **no está terminado** ni probado. No cuenta como
+  compatible.
+- PAD FX, samples, el filtro por BPM y las sugerencias tienen poco uso real todavía.
+- La instalación en un teléfono sin una versión anterior no se ha probado.
+- La app todavía aparece con el nombre **Mixxx** y usa el identificador `org.mixxx`: puede
+  chocar con otra app de Mixxx instalada. Está firmada con una llave de prueba.
 
-## Documentation
+## Requisitos
 
-For help using Mixxx, there are a variety of options:
+- Android **11 o superior** (el paquete declara Android 9, pero el código necesita el permiso de
+  acceso a todos los archivos).
+- Procesador **de 64 bits** (arm64). La versión *genérica* sirve para cualquiera; la
+  *optimizada* exige ARMv8.2 con `dotprod`.
+- **USB OTG** para controladoras y memorias USB.
 
-- [Mixxx manual][manual]
-- [Mixxx wiki][wiki]
-- [Hardware Compatibility]
-- [Creating Skins]
+## Privacidad de las rejillas verificadas
 
-## Translation
+Si usas el botón de rejilla verificada, o abres el editor de beats, la app guarda en el
+teléfono `Mixxx/nahual_verified_grids.json`, con los **nombres y rutas de esas canciones**. La
+app no lo envía a ningún sitio. Revísalo antes de compartirlo.
 
-Help to spread Mixxx with translations into more languages, as well as to update and ensure the accuracy of existing translations.
+## Compilar
 
-- [Help translate content]
-- [Mixxx i18n wiki]
-- [Mixxx localization forum]
-- [Mixxx glossary]
+### En GitHub
 
-## Community
+*Actions → **NahualDeck Android** → Run workflow*. Solo se ejecuta cuando alguien lo lanza.
+El resultado es un APK **sin firmar**: hay que firmarlo antes de instalarlo.
 
-Mixxx is a vibrant community of hackers, DJs and artists. To keep track of
-development and community news:
+### En una computadora con Linux y Docker
 
-- Chat with us on [Zulip][zulip].
-- Follow us on [Mastodon], [Bluesky] and [Facebook].
-- Subscribe to the [Mixxx Blog][blog].
-- Post on the [Mixxx forums][discourse].
+Desde la raíz del repositorio:
 
-## License
+```bash
+docker build -t mixxx-android-build -f tools/android/docker/Dockerfile tools/android/docker
+mkdir -p ~/android-build/build ~/android-build/buildenv ~/android-build/out
 
-Mixxx is released under the GPLv2. See the LICENSE file for a full copy of the
-license.
+docker run --rm \
+  -v "$PWD":/src:ro \
+  -v ~/android-build/build:/work/build \
+  -v ~/android-build/buildenv:/buildenv \
+  -e OPT_FLAGS='-O3 -g1 -DNDEBUG -flto=thin' -e OPT_LINK='-flto=thin' \
+  -v "$PWD/tools/android/docker/build-apk.sh":/build-apk.sh:ro \
+  mixxx-android-build /build-apk.sh
 
-[mixxx]: https://mixxx.org
-[download-stable]: https://mixxx.org/download/#stable
-[download-testing]: https://mixxx.org/download/#testing
-[issues]: https://github.com/mixxxdj/mixxx/issues
-[fileabug]: https://github.com/mixxxdj/mixxx/issues/new/choose
-[mastodon]: https://floss.social/@mixxx
-[Bluesky]: https://bsky.app/profile/mixxx.bsky.social
-[facebook]: https://www.facebook.com/pages/Mixxx-DJ-Software/21723485212
-[blog]: https://mixxx.org/news/
-[manual]: https://manual.mixxx.org/
-[wiki]: https://github.com/mixxxdj/mixxx/wiki
-[easybugs]: https://github.com/mixxxdj/mixxx/issues?q=is%3Aopen+is%3Aissue+label%3Aeasy
-[creating skins]: https://mixxx.org/wiki/doku.php/Creating-Skins
-[help translate content]: https://explore.transifex.com/mixxx-dj-software/
-[Mixxx i18n wiki]: https://github.com/mixxxdj/mixxx/wiki/Internationalization
-[Mixxx localization forum]: https://mixxx.discourse.group/c/translation/13
-[hardware compatibility]: https://manual.mixxx.org/2.3/en/hardware/manuals.html
-[zulip]: https://mixxx.zulipchat.com/
-[discourse]: https://mixxx.discourse.group/
+# firma con una llave de depuración propia (la crea si no existe)
+docker run --rm \
+  -v ~/android-build/build:/work/build:ro -v ~/android-build/out:/out \
+  -v "$PWD/tools/android/docker/sign-apk.sh":/sign-apk.sh:ro \
+  --entrypoint bash mixxx-android-build /sign-apk.sh
+```
+
+Para la versión optimizada, agrega a `OPT_FLAGS`
+`-march=armv8.2-a+fp16+dotprod -mtune=cortex-a78`.
+
+`tools/android/scripts/save-release.sh` guarda una copia con fecha de cada APK firmado.
+**No subas tu llave de firma** al repositorio: sin ella no se puede actualizar una app ya
+instalada.
+
+El trabajo se centra en Android. Las versiones de escritorio heredadas de Mixxx no se han
+vuelto a comprobar.
+
+## Basado en Mixxx
+
+NahualDeck parte de la versión de desarrollo 2.7 de [Mixxx](https://github.com/mixxxdj/mixxx),
+software libre para DJ creado por su comunidad. Para saber cómo funciona la base, consulta el
+[manual de Mixxx](https://manual.mixxx.org/). Para la guía de estilo y de compilación del
+proyecto original, [CONTRIBUTING.md](CONTRIBUTING.md). Si Mixxx te sirve, puedes
+[apoyar al proyecto](https://mixxx.org/donate).
+
+## Licencia
+
+Igual que Mixxx, NahualDeck se distribuye bajo la **GPL versión 2 o posterior**, sin ninguna
+garantía. El texto completo y las licencias de las bibliotecas incluidas están en
+[LICENSE](LICENSE).
+
+> *Fin del texto generado por un agente de IA.*
