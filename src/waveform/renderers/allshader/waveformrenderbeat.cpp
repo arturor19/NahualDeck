@@ -22,7 +22,8 @@ using namespace rendergraph;
 namespace {
 constexpr int kBeatsPerBar = 4;
 constexpr float kBarLineWidth = 3.f;
-const QColor kBarColor(0xFF, 0x20, 0x20);
+// yellow: red is the bass in the RGB waveform
+const QColor kBarColor(0xFF, 0xD6, 0x00);
 const QColor kKickColor(0xFF, 0xFF, 0xFF, 0xE6);
 constexpr double kKickMinDistanceSecs = 0.35;
 constexpr float kKickLocalMaxFraction = 0.6f;
@@ -34,7 +35,7 @@ constexpr float kKickCapWidth = 9.f;
 constexpr float kKickCapHeight = 3.f;
 const QColor kNumberBoxColor(0, 0, 0, 0xD0);
 const QColor kNumberColor(0xFF, 0xFF, 0xFF);
-const QColor kFirstNumberColor(0xFF, 0x50, 0x50);
+const QColor kFirstNumberColor(0xFF, 0xD6, 0x00);
 constexpr float kDigitWidth = 9.f;
 constexpr float kDigitHeight = 16.f;
 constexpr float kDigitStroke = 2.5f;
@@ -187,7 +188,7 @@ void WaveformRenderBeat::updateNumberNodes(
     const mixxx::BeatsPointer pBeats = m_waveformRenderer->getTrackInfo()->getBeats();
     const auto firstBeat = pBeats->cfirstmarker();
     const int barOffset = m_waveformRenderer->getBarOffset();
-    // 1 to 4, the 1 on the red bar lines
+    // 1 to 4, the 1 on the bar lines
     const auto numberOf = [&firstBeat, barOffset](const mixxx::Beats::ConstIterator& it) {
         const int beatIndex = it - firstBeat - barOffset;
         return ((beatIndex % kBeatsPerBar) + kBeatsPerBar) % kBeatsPerBar + 1;
@@ -458,14 +459,17 @@ void WaveformRenderBeat::updateKickNode(::WaveformRendererAbstract::PositionSour
         mixxx::audio::FramePos endPosition,
         float devicePixelRatio) {
     // Off by default. Turn it on in the skin settings ("Kick marks on waveform")
-    // or with the environment variable MIXXX_KICK_MARKS=on
+    // or with the environment variable MIXXX_KICK_MARKS=on. They are also shown while
+    // the beat grid editor is open, to line the grid up with them
     static const bool kForcedOn = qEnvironmentVariable("MIXXX_KICK_MARKS") == QStringLiteral("on");
     if (!m_showKickMarksResolved) {
         m_showKickMarksResolved = true;
         m_pShowKickMarks = std::make_unique<ControlProxy>(
                 QStringLiteral("[Skin]"), QStringLiteral("show_kick_marks"));
     }
-    const bool enabled = kForcedOn || (m_pShowKickMarks && m_pShowKickMarks->toBool());
+    const bool editing = m_pShowNumbers && m_pShowNumbers->valid() && m_pShowNumbers->toBool();
+    const bool enabled =
+            kForcedOn || editing || (m_pShowKickMarks && m_pShowKickMarks->toBool());
     if (!enabled || m_isSlipRenderer) {
         m_pKickNode->geometry().allocate(0);
         m_pKickNode->markDirtyGeometry();

@@ -49,7 +49,7 @@ class allshader::WaveformRenderBeat final
     // Kick drum marks: onsets of the low band, found once per waveform
     rendergraph::GeometryNode* m_pKickNode{nullptr};
     // Beat numbers of the beat grid editor: a dark box per beat and a digit made of
-    // rectangles, red for the first beat of the bar
+    // rectangles, yellow for the first beat of the bar
     rendergraph::GeometryNode* m_pNumberBoxNode{nullptr};
     rendergraph::GeometryNode* m_pNumberNode{nullptr};
     rendergraph::GeometryNode* m_pFirstNumberNode{nullptr};

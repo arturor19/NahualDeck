@@ -436,7 +436,7 @@ Rectangle {
                     text: "‹ BEAT"
                 }
                 PulseKey {
-                    accent: "#e0606a"
+                    accent: "#ffd600"
                     ctrl: "beats_bar_set_here"
                     text: Lang.t("1 HERE", "1 AQUÍ")
                 }

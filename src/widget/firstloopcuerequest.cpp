@@ -33,7 +33,7 @@ void request(const QString& group, int hotcueIndex, int beats, QWidget* pParent,
                           "No section that repeats cleanly was found in this track, so "
                           "the loop cue was not set.\n\nA good loop starts at a bar "
                           "start, has a steady rhythm, sounds the same in the next 16 "
-                          "beats and does not end in a fill. Check that the red bar line "
+                          "beats and does not end in a fill. Check that the bar line "
                           "is on the right beat, or set the loop by hand.");
         break;
     case 3:

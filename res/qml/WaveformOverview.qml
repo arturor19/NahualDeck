@@ -124,9 +124,10 @@ Item {
             normalized: Mixxx.Config.waveformOverviewNormalized
             renderer: Mixxx.Config.waveformOverviewType === 0 ? Mixxx.WaveformOverview.Renderer.Filtered : Mixxx.Config.waveformOverviewType === 1 ? Mixxx.WaveformOverview.Renderer.HSV : Mixxx.WaveformOverview.Renderer.RGB
             stereo: Mixxx.Config.waveformOverviewStereo
-            colorHigh: Theme.white
-            colorMid: Theme.blue
-            colorLow: Theme.green
+            // the same red, green and blue as the scrolling waveforms (WaveformDisplay.qml)
+            colorHigh: "#2F7BFF"
+            colorMid: "#2EE62E"
+            colorLow: "#FF2A2A"
             group: root.group
         }
     }

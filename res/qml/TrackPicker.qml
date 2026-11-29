@@ -768,7 +768,7 @@ Item {
             return;
         if (analyzerProgress >= 1) {
             root.refreshTick++;
-            root.bannerText = Lang.t("✔ %1: grid and red line ready", "✔ %1: rejilla y barra roja listas").arg(deckLabel(reanalyzeGroup));
+            root.bannerText = Lang.t("✔ %1: grid and bar line ready", "✔ %1: rejilla y barra del compás listas").arg(deckLabel(reanalyzeGroup));
             bannerHideTimer.interval = 2500;
             bannerHideTimer.restart();
         } else if (analyzerProgress >= 0) {

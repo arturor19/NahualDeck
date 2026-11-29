@@ -153,9 +153,11 @@ Item {
             gainHigh: Mixxx.Config.waveformVisualGainHigh
             gainLow: Mixxx.Config.waveformVisualGainLow
             gainMid: Mixxx.Config.waveformVisualGainMedium
-            highColor: '#D5C2A2'
-            lowColor: '#2154D7'
-            midColor: '#97632D'
+            // red, green and blue: where the bass comes in or drops out is seen at a glance.
+            // The bar lines are yellow (waveformrenderbeat.cpp) to stand out over it
+            highColor: '#2F7BFF'
+            lowColor: '#FF2A2A'
+            midColor: '#2EE62E'
         }
         Mixxx.WaveformRendererStem {
             gainAll: root.splitStemTracks ? 2.0 : 1.0

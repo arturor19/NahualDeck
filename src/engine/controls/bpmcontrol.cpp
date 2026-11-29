@@ -1561,7 +1561,7 @@ enum SteadyLoopStatus {
 } // namespace
 
 // Detects which beat starts a bar from the changes in energy of the waveform
-// (low band and all bands) and makes it the red bar line. Returns false if the
+// (low band and all bands) and makes it the bar line. Returns false if the
 // waveform is not complete yet. The beatgrid is left untouched.
 bool BpmControl::autoSetBarOffset(const TrackPointer& pTrack) {
     const BeatEnergies be = computeBeatEnergies(pTrack);
@@ -1600,7 +1600,7 @@ int BpmControl::createSteadyLoopCue(const TrackPointer& pTrack,
     if (be.firstIndex < 0) {
         return kLoopNotFound;
     }
-    // The loop starts on a bar start: the same beats the red bar line marks
+    // The loop starts on a bar start: the same beats the bar line marks
     const int barOffset = static_cast<int>(std::lround(m_pBarOffset->get()));
     const int residue = (((barOffset - be.firstIndex) % 4) + 4) % 4;
     constexpr int kSteadyBeats = 16;
@@ -1841,7 +1841,7 @@ void BpmControl::slotBeatsFitPhaseToDetected(double v) {
 
 namespace {
 // Moves the whole beatgrid by half a beat. The index of every beat is kept, so
-// the red bar lines (every 4th beat) move together with the beats.
+// the bar lines (every 4th beat) move together with the beats.
 // Works only for constant BPM grids.
 void translateHalfBeat(const TrackPointer& pTrack, double xBeats) {
     if (!pTrack) {

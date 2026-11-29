@@ -6,8 +6,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-/// Beat grid / red bar adjustment panel for one deck. Big touch buttons:
-///  - red bar line (bar start) one beat earlier / later, or "here"
+/// Beat grid / bar line adjustment panel for one deck. Big touch buttons:
+///  - yellow bar line (bar start) one beat earlier / later, or "here"
 ///  - half a beat earlier / later (fixes half-beat offset grids)
 ///  - whole grid a little earlier / later
 ///  - fit to the detected hits, re-analyze, undo
@@ -140,29 +140,29 @@ Popup {
             }
         }
 
-        // red bar line
+        // bar line
         Text {
-            color: "#ff5a6e"
+            color: "#ffd600"
             font.bold: true
             font.pixelSize: 13
-            text: Lang.t("RED LINE (start of the bar)", "BARRA ROJA (inicio del compás)")
+            text: Lang.t("YELLOW LINE (start of the bar)", "BARRA AMARILLA (inicio del compás)")
         }
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
             SheetButton {
-                accent: "#7a2433"
+                accent: "#5c4d0c"
                 ctrlKey: "beats_bar_shift_earlier"
                 label: Lang.t("◀  Back 1 beat", "◀  Atrás 1 beat")
             }
             SheetButton {
-                accent: "#a8283f"
+                accent: "#7d6a10"
                 ctrlKey: "beats_bar_set_here"
                 label: Lang.t("Here = 1", "Aquí = 1")
             }
             SheetButton {
-                accent: "#7a2433"
+                accent: "#5c4d0c"
                 ctrlKey: "beats_bar_shift_later"
                 label: Lang.t("Forward 1 beat  ▶", "Adelante 1 beat  ▶")
             }
