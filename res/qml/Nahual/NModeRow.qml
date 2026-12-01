@@ -7,6 +7,7 @@ import QtQuick.Layouts
 /// Tapping HOT CUE, SAMPLER or PAD FX while it is already the active mode arms an action
 /// on one pad: the next hot cue or sample tapped is cleared, or the next PAD FX pad is
 /// edited. Tapping the button again cancels.
+/// With `eqButton`, SHIFT + HOT CUE shows EQ and asks for the big equalizer (eqRequested).
 RowLayout {
     id: root
 
@@ -16,9 +17,12 @@ RowLayout {
     property var faces: [0, 0, 0, 0]
     property bool shifted: false
     property bool armed: false
+    // the touch mixer has a big equalizer: the SHIFT face of HOT CUE opens it instead of
+    // the KEYBOARD mode (which has no pads yet)
+    property bool eqButton: false
     readonly property color deleteColor: "#e0606a"
     readonly property color editColor: "#e8c35a"
-    readonly property var names: [["HOT CUE", "KEYBOARD"], ["PAD FX 1", "PAD FX 2"], ["BEAT JUMP", "BEAT LOOP"], ["SAMPLER", "KEY SHIFT"]]
+    readonly property var names: [["HOT CUE", root.eqButton ? "EQ" : "KEYBOARD"], ["PAD FX 1", "PAD FX 2"], ["BEAT JUMP", "BEAT LOOP"], ["SAMPLER", "KEY SHIFT"]]
 
     function isEditMode(mode) {
         return mode === 2 || mode === 3;
@@ -36,6 +40,8 @@ RowLayout {
         root.shifted = false;
         root.armed = false;
     }
+
+    signal eqRequested
 
     spacing: 4
 
@@ -74,7 +80,12 @@ RowLayout {
             text: waiting ? root.names[index][face] + " " + (root.isEditMode(root.mode) ? Lang.t("EDIT", "EDITAR") : Lang.t("DEL", "BORRAR")) : root.names[index][face]
 
             onTapped: {
-                if (!root.shifted && selected && root.canArm(root.mode))
+                if (root.eqButton && index === 0 && face === 1) {
+                    // not a pad mode: an action on the mixer
+                    root.shifted = false;
+                    root.armed = false;
+                    root.eqRequested();
+                } else if (!root.shifted && selected && root.canArm(root.mode))
                     root.armed = !root.armed;
                 else
                     root.selectMode(index * 2 + face);

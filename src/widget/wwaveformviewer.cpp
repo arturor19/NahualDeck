@@ -38,6 +38,13 @@ WWaveformViewer::WWaveformViewer(
     m_pPlayEnabled = new ControlProxy(group, "play", this, ControlFlag::NoAssertIfMissing);
     m_pPassthroughEnabled = make_parented<ControlProxy>(group, "passthrough", this);
     m_pPassthroughEnabled->connectValueChanged(this, &WWaveformViewer::passthroughChanged);
+    // only the decks of the beat grid editor have these
+    m_pBeatEditDrag = make_parented<ControlProxy>(
+            group, "beatedit_drag", this, ControlFlag::AllowMissingOrInvalid);
+    m_pBeatEditPreview = make_parented<ControlProxy>(
+            group, "beatedit_preview", this, ControlFlag::AllowMissingOrInvalid);
+    m_pBeatEditShift = make_parented<ControlProxy>(
+            group, "beatedit_shift", this, ControlFlag::AllowMissingOrInvalid);
 
     setAttribute(Qt::WA_OpaquePaintEvent);
     setFocusPolicy(Qt::NoFocus);
@@ -45,6 +52,13 @@ WWaveformViewer::WWaveformViewer(
 
 WWaveformViewer::~WWaveformViewer() {
     //qDebug() << "~WWaveformViewer";
+}
+
+double WWaveformViewer::draggedGridFrames(const QPoint& position) const {
+    const QPoint moved = position - m_mouseAnchor;
+    const int pixels = m_waveformWidget->getOrientation() == Qt::Horizontal ? moved.x()
+                                                                            : moved.y();
+    return pixels * m_waveformWidget->getAudioSamplePerPixel();
 }
 
 void WWaveformViewer::setup(const QDomNode& node, const SkinContext& context) {
@@ -82,6 +96,14 @@ void WWaveformViewer::mousePressEvent(QMouseEvent* event) {
     }
 
     m_mouseAnchor = event->pos();
+
+    if (event->button() == Qt::LeftButton && m_pBeatEditDrag->valid() &&
+            m_pBeatEditDrag->toBool()) {
+        // the beat grid editor is open: the song stays, the grid moves
+        m_bDraggingGrid = true;
+        setCursor(Qt::SizeHorCursor);
+        return;
+    }
 
     if (event->button() == Qt::LeftButton) {
         // If we are pitch-bending then disable and reset because the two
@@ -125,6 +147,12 @@ void WWaveformViewer::mousePressEvent(QMouseEvent* event) {
 
 void WWaveformViewer::mouseMoveEvent(QMouseEvent* event) {
     if (!m_waveformWidget || m_waveformWidget->getType() == WaveformWidgetType::Empty) {
+        return;
+    }
+
+    if (m_bDraggingGrid) {
+        // shown where the mouse takes it, applied when the button is released
+        m_pBeatEditPreview->set(draggedGridFrames(event->pos()));
         return;
     }
 
@@ -173,7 +201,18 @@ void WWaveformViewer::mouseMoveEvent(QMouseEvent* event) {
     }
 }
 
-void WWaveformViewer::mouseReleaseEvent(QMouseEvent* /*event*/) {
+void WWaveformViewer::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_bDraggingGrid && event->button() == Qt::LeftButton) {
+        m_bDraggingGrid = false;
+        // a click is not a drag
+        if (m_waveformWidget &&
+                (event->pos() - m_mouseAnchor).manhattanLength() >= 3) {
+            // one step for undo; the engine refuses it if the BPM is locked
+            m_pBeatEditShift->set(draggedGridFrames(event->pos()));
+        } else {
+            m_pBeatEditPreview->set(0);
+        }
+    }
     if (m_bScratching) {
         m_pScratchPositionEnable->set(0.0);
         m_bScratching = false;

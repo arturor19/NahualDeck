@@ -477,6 +477,30 @@
                 </Children>
               </WidgetGroup><!-- /Fit beatgrid -->
 
+              <WidgetGroup><!-- NahualDeck: beat grid editor, decks 1 and 2 -->
+                <Layout>vertical</Layout>
+                <Size>26f,52f</Size>
+                <Children>
+                  <PushButton>
+                    <Tooltip>GRID EDIT: NahualDeck advanced beat grid editor</Tooltip>
+                    <ObjectName>NdGridEdit</ObjectName>
+                    <Size>26f,52f</Size>
+                    <NumberStates>1</NumberStates>
+                    <State>
+                      <Number>0</Number>
+                      <Unpressed scalemode="STRETCH">skins:LateNight/<Variable name="BtnScheme"/>/buttons/btn_<Variable name="BtnType"/>_library_tall.svg</Unpressed>
+                      <Pressed scalemode="STRETCH">skins:LateNight/<Variable name="BtnScheme"/>/buttons/btn_<Variable name="BtnType"/>_library_tall_active.svg</Pressed>
+                    </State>
+                    <Connection>
+                      <ConfigKey><Variable name="Group"/>,beatedit_open</ConfigKey>
+                    </Connection>
+                  </PushButton>
+                </Children>
+                <Connection>
+                  <ConfigKey><Variable name="Group"/>,beatedit_available</ConfigKey>
+                  <BindProperty>visible</BindProperty>
+                </Connection>
+              </WidgetGroup>
               <WidgetGroup><!-- Hotcue shift -->
                 <Layout>vertical</Layout>
                   <Size>26f,52f</Size>

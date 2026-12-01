@@ -639,8 +639,9 @@ const ConfigKey kBufferChosenKey(QStringLiteral("[Android]"), QStringLiteral("Au
 
 void SoundManager::autoConfigureControllerAudio() {
     // Known controllers that expose a class-compliant USB audio interface.
-    static const QStringList kControllerNames = {
-            QStringLiteral("DDJ-FLX4"), QStringLiteral("Kontrol S2")};
+    static const QStringList kControllerNames = {QStringLiteral("DDJ-FLX4"),
+            QStringLiteral("DDJ-400"),
+            QStringLiteral("Kontrol S2")};
 
     const QList<SoundDevicePointer> outputDevices =
             getDeviceList(m_config.getAPI(), true, false);

@@ -1521,8 +1521,12 @@ add_library(
   src/mixer/deck.cpp
   src/mixer/microphone.cpp
   src/mixer/beateditor.cpp
+  src/mixer/mixeroptions.cpp
   src/mixer/padsamples.cpp
   src/mixer/verifiedgrids.cpp
+  src/library/prep/trackprep.cpp
+  src/library/prep/rekordboxxml.cpp
+  src/track/barline.cpp
   src/mixer/playerinfo.cpp
   src/mixer/playermanager.cpp
   src/mixer/previewdeck.cpp
@@ -1781,6 +1785,7 @@ add_library(
   src/widget/wcoverartlabel.cpp
   src/widget/wcoverartmenu.cpp
   src/widget/wcuemenupopup.cpp
+  src/widget/dlgbeateditor.cpp
   src/widget/firstloopcuerequest.cpp
   src/widget/wcuebutton.cpp
   src/widget/wdisplay.cpp
@@ -2891,6 +2896,10 @@ if(BUILD_TESTING)
     src/test/beatphaserefinertest.cpp
     src/test/barpersistencetest.cpp
     src/test/beateditortest.cpp
+    src/test/mixeroptionstest.cpp
+    src/test/dlgbeateditortest.cpp
+    src/test/trackpreptest.cpp
+    src/test/rekordboxxmltest.cpp
     src/test/midistreamparsertest.cpp
     src/test/firstloopcuetest.cpp
     src/test/borrowabletest.cpp

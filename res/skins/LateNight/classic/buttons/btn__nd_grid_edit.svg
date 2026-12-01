@@ -1,0 +1,11 @@
+<svg width="48" height="48" version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- NahualDeck beat grid editor: grid lines, bar line and pencil -->
+  <g fill="none" stroke="#000" stroke-linejoin="round" stroke-width="1.6">
+    <path d="M3 5h2v13H3z M8 5h2v13H8z M13 5h2v8h-2z M2 20h21v2H2z"/>
+    <path d="M20.2 6.3 23 9.1 14.6 17.5 11.8 14.7z"/><path d="M11.8 14.7 14.6 17.5 10.6 18.7z"/>
+  </g>
+  <path fill="#999999" d="M3 5h2v13H3z M8 5h2v13H8z M13 5h2v8h-2z"/>
+  <path fill="#d0a000" d="M2 20h21v2H2z"/>
+  <path fill="#cccccc" d="M20.2 6.3 23 9.1 14.6 17.5 11.8 14.7z"/>
+  <path fill="#999999" d="M11.8 14.7 14.6 17.5 10.6 18.7z"/>
+</svg>

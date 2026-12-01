@@ -1,3 +1,4 @@
+import "../Picker"
 import "../Theme"
 import Mixxx 1.0 as Mixxx
 import QtQuick
@@ -12,6 +13,8 @@ Rectangle {
     required property color accent1
     required property color accent2
     required property color brand
+    // option of the View menu: a tap on H, M or L opens the big equalizer of that deck
+    property bool bigEq: false
     // same distance above the controls (to the frame) and below them (to the line)
     readonly property real rowMargin: 8
 
@@ -64,8 +67,16 @@ Rectangle {
                 readonly property bool isFx: modelData.letter === "FX"
                 readonly property bool isGain: modelData.key === "pregain"
 
-                // red: the deck clips, and this is the knob to turn down
-                accent: isFx ? root.brand : isGain && side.clipping ? "#ff4d57" : side.accent
+                readonly property bool isBand: !isFx && !isGain
+
+                // red: the deck clips and this is the knob to turn down, or the band is
+                // cut. White while SHIFT makes a tap cut it
+                accent: isFx ? root.brand : isGain && side.clipping || cut ? "#ff4d57" : isBand && shifted ? "#e8edf2" : side.accent
+                cuttable: isBand
+                openable: isBand && root.bigEq
+                shifted: MixerState.shifted(side.channel)
+
+                onOpened: MixerState.toggleEq(side.channel)
                 group: isFx ? side.fxGroup : isGain ? side.channel : side.eqGroup
                 height: side.knobSize
                 key: modelData.key
@@ -94,6 +105,7 @@ Rectangle {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         fill: true
+        handleOnly: true
         handleLength: 40
         handleWidth: 28
         key: "volume"

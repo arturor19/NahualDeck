@@ -77,6 +77,13 @@ class WWaveformViewer : public WWidget, public TrackDropTarget {
     ControlProxy* m_pWheel;
     ControlProxy* m_pPlayEnabled;
     parented_ptr<ControlProxy> m_pPassthroughEnabled;
+    // dragging the grid while the beat grid editor asks for it (decks 1 and 2)
+    parented_ptr<ControlProxy> m_pBeatEditDrag;
+    parented_ptr<ControlProxy> m_pBeatEditPreview;
+    parented_ptr<ControlProxy> m_pBeatEditShift;
+    bool m_bDraggingGrid{false};
+    /// Frames the mouse has moved since it was pressed
+    double draggedGridFrames(const QPoint& position) const;
     bool m_bScratching;
     bool m_bBending;
     QPoint m_mouseAnchor;

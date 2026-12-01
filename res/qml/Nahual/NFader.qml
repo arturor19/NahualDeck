@@ -15,6 +15,11 @@ MixxxControls.Slider {
     property bool centerMark: false
     property real handleWidth: 38
     property bool resetOnDoubleTap: false
+    // only a finger that starts on the handle takes the fader: one that lands beside the
+    // line, aiming at a knob next to it, leaves the level alone
+    property bool handleOnly: false
+    // how far around the handle still counts as the handle
+    property real grabMargin: 6
 
     bottomPadding: vertical ? handleLength / 2 : 0
     leftPadding: horizontal ? handleLength / 2 : 0
@@ -22,6 +27,17 @@ MixxxControls.Slider {
     topPadding: vertical ? handleLength / 2 : 0
     value: control.parameter
     wheelEnabled: false
+    dragStartsAt: handleOnly ? point => root.onHandle(point) : null
+
+    // whether `point` is on the handle, or just above or below it
+    function onHandle(point) {
+        const along = root.vertical ? point.y : point.x;
+        const across = root.vertical ? point.x : point.y;
+        const start = root.visualPosition * (root.vertical ? root.availableHeight : root.availableWidth);
+        const side = root.vertical ? root.width : root.height;
+        const breadth = root.vertical ? Math.min(root.width, root.handleWidth) : Math.min(root.height - 4, 32);
+        return along >= start - root.grabMargin && along <= start + root.handleLength + root.grabMargin && Math.abs(across - side / 2) <= breadth / 2;
+    }
 
     background: Item {
         anchors.fill: parent

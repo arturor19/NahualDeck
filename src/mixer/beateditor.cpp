@@ -3,6 +3,7 @@
 #include <QtDebug>
 
 #include "control/controlobject.h"
+#include "control/controlpushbutton.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/backends/effectsbackendmanager.h"
 #include "effects/effectchain.h"
@@ -56,6 +57,11 @@ BeatEditor::BeatEditor(std::shared_ptr<EffectsManager> pEffectsManager,
             return std::make_unique<ControlObject>(
                     ConfigKey(deckGroup(deckIndex), item), false);
         };
+        deck.pAvailable = create(QStringLiteral("beatedit_available"));
+        deck.pAvailable->set(1);
+        deck.pOpen = std::make_unique<ControlPushButton>(
+                ConfigKey(deckGroup(deckIndex), QStringLiteral("beatedit_open")));
+        deck.pDrag = create(QStringLiteral("beatedit_drag"));
         deck.pNumbers = create(QStringLiteral("beatedit_numbers"));
         deck.pPreview = create(QStringLiteral("beatedit_preview"));
         deck.pShift = create(QStringLiteral("beatedit_shift"));

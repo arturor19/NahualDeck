@@ -2962,6 +2962,14 @@ WSearchLineEdit::indicator:unchecked:selected {
       image: url(skins:LateNight/classic/buttons/btn__fit_grid_active.svg) no-repeat center center;
     }
 
+  /* NahualDeck: beat grid editor */
+  #NdGridEdit {
+    image: url(skins:LateNight/classic/buttons/btn__nd_grid_edit.svg) no-repeat center center;
+    }
+    #NdGridEdit[pressed="true"] {
+      image: url(skins:LateNight/classic/buttons/btn__nd_grid_edit_active.svg) no-repeat center center;
+    }
+
   #FitPhase {
     image: url(skins:LateNight/classic/buttons/btn__fit_phase.svg) no-repeat center center;
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QString>
 #include <memory>
 
@@ -37,6 +38,8 @@ class LibraryExporter;
 /// It sets up the main window providing a menubar.
 /// For the main view, an instance of class MixxxView is
 /// created which creates your view.
+class DlgBeatEditor;
+
 class MixxxMainWindow : public QMainWindow {
     Q_OBJECT
   public:
@@ -51,6 +54,9 @@ class MixxxMainWindow : public QMainWindow {
     /// creates the menu_bar and inserts the file Menu
     void createMenuBar();
     void connectMenuBar();
+    /// Only one at a time: it takes over the waveform of its deck
+    void openBeatEditor(const QString& group);
+    QPointer<DlgBeatEditor> m_pBeatEditorDialog;
     void setInhibitScreensaver(mixxx::preferences::ScreenSaver inhibit);
     mixxx::preferences::ScreenSaver getInhibitScreensaver();
 

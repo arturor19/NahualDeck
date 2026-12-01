@@ -10,11 +10,16 @@
 #include "track/track_decl.h"
 
 class ControlObject;
+class ControlPushButton;
 class EffectsManager;
 
 /// What the full screen beat grid editor (res/qml/Nahual/NBeatEditor.qml) needs on top
 /// of the grid controls of the engine. Controls of decks 1 and 2:
 ///
+///  - `beatedit_available` is 1: skins show the button of the editor only where it is;
+///    pressing `beatedit_open` asks the desktop application to open it;
+///  - while `beatedit_drag` is not zero, dragging the waveform of the deck in a skin
+///    moves the grid instead of the song;
 ///  - `beatedit_numbers`: while not zero the waveforms number every beat 1 to 4;
 ///  - `beatedit_preview`: frames the beat lines are drawn away from where they are,
 ///    to see a drag before it is applied;
@@ -41,6 +46,9 @@ class BeatEditor : public QObject {
 
   private:
     struct Deck {
+        std::unique_ptr<ControlObject> pAvailable;
+        std::unique_ptr<ControlPushButton> pOpen;
+        std::unique_ptr<ControlObject> pDrag;
         std::unique_ptr<ControlObject> pNumbers;
         std::unique_ptr<ControlObject> pPreview;
         std::unique_ptr<ControlObject> pShift;

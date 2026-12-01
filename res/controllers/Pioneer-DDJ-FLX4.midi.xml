@@ -4318,7 +4318,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler13]</group>
+                <group>[Sampler5]</group>
                 <key>track_loaded</key>
                 <status>0x99</status>
                 <midino>0x34</midino>
@@ -4326,7 +4326,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler14]</group>
+                <group>[Sampler6]</group>
                 <key>track_loaded</key>
                 <status>0x99</status>
                 <midino>0x35</midino>
@@ -4334,7 +4334,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler15]</group>
+                <group>[Sampler7]</group>
                 <key>track_loaded</key>
                 <status>0x99</status>
                 <midino>0x36</midino>
@@ -4342,7 +4342,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler16]</group>
+                <group>[Sampler8]</group>
                 <key>track_loaded</key>
                 <status>0x99</status>
                 <midino>0x37</midino>
@@ -4454,7 +4454,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler13]</group>
+                <group>[Sampler5]</group>
                 <key>track_loaded</key>
                 <status>0x9A</status>
                 <midino>0x34</midino>
@@ -4462,7 +4462,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler14]</group>
+                <group>[Sampler6]</group>
                 <key>track_loaded</key>
                 <status>0x9A</status>
                 <midino>0x35</midino>
@@ -4470,7 +4470,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler15]</group>
+                <group>[Sampler7]</group>
                 <key>track_loaded</key>
                 <status>0x9A</status>
                 <midino>0x36</midino>
@@ -4478,7 +4478,7 @@
                 <minimum>0.5</minimum>
             </output>
             <output>
-                <group>[Sampler16]</group>
+                <group>[Sampler8]</group>
                 <key>track_loaded</key>
                 <status>0x9A</status>
                 <midino>0x37</midino>

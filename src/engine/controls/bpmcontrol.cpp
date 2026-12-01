@@ -10,6 +10,7 @@
 #include "engine/effects/groupfeaturestate.h"
 #include "engine/enginebuffer.h"
 #include "moc_bpmcontrol.cpp"
+#include "track/barline.h"
 #include "track/beatutils.h"
 #include "track/track.h"
 #include "waveform/waveform.h"
@@ -1410,37 +1411,11 @@ bool BpmControl::restoreBarOffset(const TrackPointer& pTrack) {
     if (stored.isEmpty() || !pBeats) {
         return false;
     }
-    const QStringList parts = stored.split(QLatin1Char('|'));
-    bool ok = false;
-    const double savedPos = parts.value(0).toDouble(&ok);
-    if (!ok) {
+    const auto offset = mixxx::barOffsetFromSavedLine(*pBeats, pTrack->getSampleRate(), stored);
+    if (!offset) {
         return false;
     }
-    double target = savedPos;
-    // If the grid has the same tempo but was moved, move the saved beat with it
-    // (the same beat of the grid keeps being the start of the bar). Otherwise,
-    // fall back to the beat closest to the saved position.
-    if (parts.size() == 3) {
-        const double savedFirst = parts.value(1).toDouble();
-        const double savedBpm = parts.value(2).toDouble();
-        const double bpm = pBeats->getBpmAroundPosition(mixxx::audio::FramePos(savedPos), 1).value();
-        if (savedBpm > 0 && std::abs(bpm - savedBpm) < 0.01) {
-            const double period = 60.0 * pTrack->getSampleRate() / bpm;
-            double shift = std::fmod((*pBeats->cfirstmarker()).value() - savedFirst, period);
-            if (shift > period / 2) {
-                shift -= period;
-            } else if (shift < -period / 2) {
-                shift += period;
-            }
-            target = savedPos + shift;
-        }
-    }
-    const auto position = mixxx::audio::FramePos(target);
-    auto next = pBeats->iteratorFrom(position);
-    auto prev = next - 1;
-    const auto closest = (*next - position) < (position - *prev) ? next : prev;
-    const int beatIndex = closest - pBeats->cfirstmarker();
-    m_pBarOffset->set(((beatIndex % 4) + 4) % 4);
+    m_pBarOffset->set(*offset);
     kLogger.info() << "bar offset restored from the saved position: offset" << m_pBarOffset->get();
     return true;
 }

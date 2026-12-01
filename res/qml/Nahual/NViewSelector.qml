@@ -42,7 +42,8 @@ Skin.Button {
     }
 
     function checkController() {
-        flx4.update(Mixxx.Application.isMidiDeviceConnected("FLX4"));
+        // the DDJ-400 has the same layout: it uses the same view
+        flx4.update(Mixxx.Application.isMidiDeviceConnected("FLX4") || Mixxx.Application.isMidiDeviceConnected("DDJ-400"));
         // Native Instruments (0x17cc), Traktor Kontrol S2 MK2 (0x1320)
         s2.update(Mixxx.Application.isUsbDeviceConnected(0x17cc, 0x1320));
     }
@@ -110,7 +111,7 @@ Skin.Button {
                 model: [
                     {"value": 0, "label": Lang.t("Automatic (follows the controller)", "Automática (según el controlador)")},
                     {"value": 1, "label": Lang.t("Classic", "Clásica")},
-                    {"value": 2, "label": Lang.t("Soft outline: with FLX4", "Contorno suave: con FLX4")},
+                    {"value": 2, "label": Lang.t("Soft outline: with FLX4 / DDJ-400", "Contorno suave: con FLX4 / DDJ-400")},
                     {"value": 4, "label": Lang.t("Soft outline: with Traktor S2 MK2", "Contorno suave: con Traktor S2 MK2")},
                     {"value": 3, "label": Lang.t("Soft outline: touch, no controller", "Contorno suave: táctil, sin controlador")}
                 ]
@@ -133,11 +134,47 @@ Skin.Button {
                     }
                 }
             }
+            // options of the touch mixer
+            Row {
+                spacing: 6
+                width: parent.width
+
+                Repeater {
+                    model: [
+                        {"key": "big_eq", "label": Lang.t("Big EQ", "EQ grande")},
+                        {"key": "wide", "label": Lang.t("Wide mixer", "Mixer ancho")}
+                    ]
+
+                    NButton {
+                        id: option
+
+                        required property var modelData
+                        readonly property bool on: optionControl.value > 0
+
+                        accent: "#ffd600"
+                        fontSize: 13
+                        glow: on
+                        height: 38
+                        lit: on
+                        text: (on ? "✓ " : "") + modelData.label
+                        width: (menu.availableWidth - 6) / 2
+
+                        onTapped: optionControl.value = on ? 0 : 1
+
+                        Mixxx.ControlProxy {
+                            id: optionControl
+
+                            group: "[NdMixer]"
+                            key: option.modelData.key
+                        }
+                    }
+                }
+            }
             Text {
                 color: "#aab4bf"
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
-                text: root.s2Ready ? Lang.t("Traktor S2 MK2 connected", "Traktor S2 MK2 conectado") : root.flx4Ready ? Lang.t("FLX4 connected", "FLX4 conectado") : root.restartNeeded ? Lang.t("Controller found: close and reopen the app to use it", "Controlador detectado: cierra y abre la app para usarlo") : Lang.t("No controller", "Sin controlador")
+                text: root.s2Ready ? Lang.t("Traktor S2 MK2 connected", "Traktor S2 MK2 conectado") : root.flx4Ready ? Lang.t("Pioneer controller connected", "Controlador Pioneer conectado") : root.restartNeeded ? Lang.t("Controller found: close and reopen the app to use it", "Controlador detectado: cierra y abre la app para usarlo") : Lang.t("No controller", "Sin controlador")
                 width: parent.width
                 wrapMode: Text.WordWrap
             }

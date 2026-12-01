@@ -24,6 +24,22 @@ Rectangle {
     readonly property var track: deckPlayer.currentTrack
     readonly property bool loaded: trackLoadedControl.value > 0
 
+    // the mixer between the decks needs to know about this SHIFT
+    Binding {
+        property: "shift" + root.deckNumber
+        target: MixerState
+        value: modeRow.shifted && root.touchLayout
+    }
+    Loader {
+        active: MixerState.eqGroup === root.group && root.touchLayout
+        anchors.fill: parent
+        sourceComponent: NEqPanel {
+            accent: root.accent
+            channel: root.group
+        }
+        z: 20
+    }
+
     // another song: a pending deletion must not apply to its cues
     onTrackChanged: cancelDeleting()
     onLoadedChanged: cancelDeleting()
@@ -486,7 +502,10 @@ Rectangle {
                     NModeRow {
                         id: modeRow
 
+                        eqButton: root.touchLayout
                         visible: !root.s2Layout
+
+                        onEqRequested: MixerState.toggleEq(root.group)
 
                         Layout.column: root.touchLayout ? 0 : 1
                         Layout.columnSpan: root.touchLayout ? 2 : 1

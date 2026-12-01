@@ -11,6 +11,7 @@ class KeyboardEventFilter;
 class EffectsManager;
 class PadFx;
 class BeatEditor;
+class MixerOptions;
 class PadSamples;
 class EngineMixer;
 class SoundManager;
@@ -132,6 +133,7 @@ class CoreServices : public QObject {
     std::unique_ptr<PadFx> m_pPadFx;
     std::unique_ptr<PadSamples> m_pPadSamples;
     std::unique_ptr<BeatEditor> m_pBeatEditor;
+    std::unique_ptr<MixerOptions> m_pMixerOptions;
     std::shared_ptr<EngineMixer> m_pEngine;
     std::shared_ptr<SoundManager> m_pSoundManager;
     std::shared_ptr<PlayerManager> m_pPlayerManager;

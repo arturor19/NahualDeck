@@ -30,6 +30,12 @@
 //      * 32 beat jump forward & back (Shift + </> CUE/LOOP CALL arrows)
 //      * Toggle quantize (Shift + channel cue)
 //
+//  NahualDeck:
+//      * Pad FX1 and Pad FX2 play the PAD FX pads of the application (padfx_1 to
+//        padfx_16). The MIDI notes have not been confirmed on a DDJ-400.
+//      * Sampler Mode: the pads of both decks play one bank of eight samples. SHIFT + pad
+//        only stops it.
+//
 //  Not implemented (after discussion and trial attempts):
 //      * Loop Section:
 //        * -4BEAT auto loop (hacky---prefer a clean way to set a 4 beat loop
@@ -38,8 +44,6 @@
 //
 //      * Secondary pad modes (trial attempts complex and too experimental)
 //        * Keyboard mode
-//        * Pad FX1
-//        * Pad FX2
 //        * Keyshift mode
 
 var PioneerDDJ400 = {};
@@ -172,7 +176,7 @@ PioneerDDJ400.init = function() {
     engine.softTakeover("[EffectRack1_EffectUnit1_Effect3]", "meta", true);
     engine.softTakeover("[EffectRack1_EffectUnit1]", "mix", true);
 
-    const samplerCount = 16;
+    const samplerCount = 8; // one bank, played by the pads of both decks
     if (engine.getValue("[App]", "num_samplers") < samplerCount) {
         engine.setValue("[App]", "num_samplers", samplerCount);
     }
@@ -582,28 +586,32 @@ PioneerDDJ400.decreaseBeatjumpSizes = function(_channel, control, value, _status
 
 PioneerDDJ400.samplerPlayOutputCallbackFunction = function(value, group, _control) {
     if (value === 1) {
-        const curPad = group.match(script.samplerRegEx)[1];
-        PioneerDDJ400.startSamplerBlink(
-            0x97 + (curPad > 8 ? 2 : 0),
-            0x30 + ((curPad > 8 ? curPad - 8 : curPad) - 1),
-            group);
+        const padIndex = Number(group.match(script.samplerRegEx)[1]) - 1;
+        if (padIndex > 7) {
+            return;
+        }
+        // the same pad blinks on both decks
+        PioneerDDJ400.startSamplerBlink(0x97, 0x30 + padIndex, group);
+        PioneerDDJ400.startSamplerBlink(0x99, 0x30 + padIndex, group);
     }
 };
 
 PioneerDDJ400.samplerPadPressed = function(_channel, _control, value, _status, group) {
     if (engine.getValue(group, "track_loaded")) {
-        engine.setValue(group, "cue_gotoandplay", value);
+        engine.setValue(group, "start_play", value); // always from the beginning
+    } else if (engine.getValue("[Skin]", "fx_picker_available") > 0) {
+        // NahualDeck screens on the phone: choose the audio of this pad there
+        if (value) {
+            engine.setValue("[NdSamples]", "pick", Number(group.match(script.samplerRegEx)[1]));
+        }
     } else {
         engine.setValue(group, "LoadSelectedTrack", value);
     }
 };
 
+// SHIFT + pad only stops: a sample cannot be removed by accident from the controller
 PioneerDDJ400.samplerPadShiftPressed = function(_channel, _control, value, _status, group) {
-    if (engine.getValue(group, "play")) {
-        engine.setValue(group, "cue_gotoandstop", value);
-    } else if (engine.getValue(group, "track_loaded")) {
-        engine.setValue(group, "eject", value);
-    }
+    engine.setValue(group, "start_stop", value);
 };
 
 PioneerDDJ400.startSamplerBlink = function(channel, control, group) {

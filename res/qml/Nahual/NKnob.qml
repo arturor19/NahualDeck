@@ -1,4 +1,5 @@
 import "../Theme"
+import "EqCut.mjs" as EqCut
 import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
 import QtQuick
@@ -11,6 +12,14 @@ MixxxControls.Knob {
     required property string key
     required property string letter
     property color accent: "#6a9fd8"
+    // an equalizer band: with `shifted`, a tap cuts it or brings it back
+    property bool cuttable: false
+    property bool shifted: false
+    // a plain tap emits `opened` (the big equalizer)
+    property bool openable: false
+    readonly property bool cut: cuttable && EqCut.isCut(control)
+
+    signal opened
 
     angle: 130
     height: 44
@@ -52,7 +61,26 @@ MixxxControls.Knob {
         group: root.group
         key: root.key
     }
+    // a double tap resets: a single one is only acted on once no second one came
+    Timer {
+        id: openTimer
+
+        interval: 300
+
+        onTriggered: root.opened()
+    }
     TapHandler {
-        onDoubleTapped: control.reset()
+        onDoubleTapped: {
+            if (root.cuttable && root.shifted)
+                return; // two quick taps: cut and back
+            openTimer.stop();
+            control.reset();
+        }
+        onTapped: {
+            if (root.cuttable && root.shifted)
+                EqCut.toggle(control);
+            else if (root.openable)
+                openTimer.restart();
+        }
     }
 }

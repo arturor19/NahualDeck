@@ -17,7 +17,10 @@ Item {
     property BarSettings bar: BarSettings {
     }
     property real bottomPadding: 0
-    readonly property real displayValue: dragHandler.active ? dragHandler.value : value
+    // function(point) -> bool: whether a drag that starts there (item coordinates) moves
+    // the slider. Null: it starts anywhere. A containmentMask does not limit a pointer handler
+    property var dragStartsAt: null
+    readonly property real displayValue: dragHandler.moving ? dragHandler.value : value
     property real from: 0
     property alias handle: handleItem.data
     readonly property bool horizontal: orientation === Qt.Horizontal
@@ -25,7 +28,7 @@ Item {
     property bool live: true
     property int orientation: Qt.Vertical
     readonly property real position: valueToPosition(displayValue)
-    readonly property bool pressed: dragHandler.active
+    readonly property bool pressed: dragHandler.moving
     property real rightPadding: 0
     property int snapMode: Slider.NoSnap
     property real stepSize: 0
@@ -129,11 +132,18 @@ Item {
             }
         }
     }
-    DragHandler {
+    // One finger, followed by its id: a second finger elsewhere on the screen (a tap on a
+    // button, another fader) is not part of this gesture and cannot move the level.
+    PointHandler {
         id: dragHandler
 
         property bool dragged: false
-        property vector2d lastTranslation: Qt.vector2d(0, 0)
+        // the finger has gone past the drag distance: from here on it moves the slider
+        property bool moving: false
+        // this gesture started where it may not move the slider
+        property bool refused: false
+        property real startAlong: 0
+        property real startValue: 0
         property real value: root.value
 
         acceptedButtons: Qt.LeftButton
@@ -142,30 +152,48 @@ Item {
 
         onActiveChanged: {
             if (active) {
+                refused = root.dragStartsAt !== null && !root.dragStartsAt(point.pressPosition);
                 root.forceActiveFocus();
                 value = root.value;
                 dragged = false;
-                lastTranslation = Qt.vector2d(0, 0);
-            } else if (dragged && (!root.live || root.snapMode === Slider.SnapOnRelease)) {
-                root.applyInteractiveValue(value, true);
+                moving = false;
+            } else {
+                const wasMoving = moving;
+                moving = false;
+                if (wasMoving && dragged && (!root.live || root.snapMode === Slider.SnapOnRelease)) {
+                    root.applyInteractiveValue(value, true);
+                }
             }
         }
-        onTranslationChanged: {
-            const diff = root.horizontal ? (translation.x - lastTranslation.x) : -(translation.y - lastTranslation.y);
-            lastTranslation = translation;
+        onPointChanged: {
+            if (!active || refused) {
+                return;
+            }
+            const along = root.horizontal ? point.position.x : point.position.y;
+            if (!moving) {
+                const pressed = root.horizontal ? point.pressPosition.x : point.pressPosition.y;
+                if (Math.abs(along - pressed) < Qt.styleHints.startDragDistance) {
+                    return;
+                }
+                moving = true;
+                startAlong = along;
+                startValue = root.value;
+                value = root.value;
+            }
+            const diff = root.horizontal ? (along - startAlong) : -(along - startAlong);
             if (diff === 0) {
                 return;
             }
             dragged = true;
             const length = Math.max(1, root.horizontal ? root.availableWidth : root.availableHeight);
-            root.applyInteractiveValue(value + (diff / length) * (root.to - root.from), false);
+            root.applyInteractiveValue(startValue + (diff / length) * (root.to - root.from), false);
         }
     }
     Binding {
         property: "value"
         target: root
         value: dragHandler.value
-        when: dragHandler.active && root.live
+        when: dragHandler.moving && root.live
     }
     MouseArea {
         acceptedButtons: Qt.NoButton

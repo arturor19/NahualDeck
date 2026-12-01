@@ -1,5 +1,7 @@
 import ".." as Skin
+import "../Picker"
 import "../Theme"
+import Mixxx 1.0 as Mixxx
 import QtQuick
 import QtQuick.Layouts
 
@@ -16,6 +18,26 @@ Rectangle {
     readonly property color brand: "#62bfa9"
 
     color: "#0b0d10"
+
+    Mixxx.ControlProxy {
+        id: wideControl
+
+        group: "[NdMixer]"
+        key: "wide"
+    }
+    Mixxx.ControlProxy {
+        id: bigEqControl
+
+        group: "[NdMixer]"
+        key: "big_eq"
+
+        onValueChanged: value => {
+            if (value <= 0)
+                MixerState.closeEq();
+        }
+    }
+    // the equalizer belongs to the touch mixer
+    onTouchLayoutChanged: MixerState.closeEq()
 
     ColumnLayout {
         anchors.fill: parent
@@ -79,8 +101,10 @@ Rectangle {
             }
             NMixer {
                 Layout.fillHeight: true
-                Layout.maximumWidth: 158
-                Layout.preferredWidth: 158
+                // option of the View menu: more room between knobs and volume faders
+                Layout.maximumWidth: wideControl.value > 0 ? 224 : 158
+                Layout.preferredWidth: wideControl.value > 0 ? 224 : 158
+                bigEq: bigEqControl.value > 0
                 accent1: root.accent1
                 accent2: root.accent2
                 brand: root.brand

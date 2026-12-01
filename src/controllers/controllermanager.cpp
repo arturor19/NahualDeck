@@ -303,14 +303,16 @@ void ControllerManager::slotSetUpDevices() {
         }
 #endif
 #ifdef __ANDROIDMIDI__
-        // No UI to enable controllers on the phone: set up the Pioneer DDJ-FLX4
-        // automatically the first time it is seen.
-        if (name.contains(QLatin1String("DDJ-FLX4"), Qt::CaseInsensitive) &&
-                getConfiguredMappingFileForDevice(deviceName).isEmpty()) {
-            qDebug() << "Auto-configuring" << name << "with the DDJ-FLX4 mapping";
-            m_pConfig->setValue(ConfigKey("[Controller]", deviceName), 1);
-            m_pConfig->setValue(ConfigKey(kSettingsGroup, deviceName),
-                    QStringLiteral("Pioneer-DDJ-FLX4.midi.xml"));
+        // No UI to enable controllers on the phone: set up the Pioneer DDJ-FLX4 or
+        // DDJ-400 automatically the first time it is seen.
+        for (const auto& model : {QStringLiteral("DDJ-FLX4"), QStringLiteral("DDJ-400")}) {
+            if (name.contains(model, Qt::CaseInsensitive) &&
+                    getConfiguredMappingFileForDevice(deviceName).isEmpty()) {
+                qDebug() << "Auto-configuring" << name << "with the" << model << "mapping";
+                m_pConfig->setValue(ConfigKey("[Controller]", deviceName), 1);
+                m_pConfig->setValue(ConfigKey(kSettingsGroup, deviceName),
+                        QStringLiteral("Pioneer-%1.midi.xml").arg(model));
+            }
         }
 #endif
         // Check if device is enabled

@@ -1,5 +1,10 @@
 #include "mixxxmainwindow.h"
 
+#include "control/controlproxy.h"
+#include "mixer/beateditor.h"
+#include "mixer/playerinfo.h"
+#include "widget/dlgbeateditor.h"
+
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QDebug>
@@ -183,6 +188,17 @@ void MixxxMainWindow::initialize() {
 #endif
 
 #ifdef __ENGINEPRIME__
+    // the beat grid editor of decks 1 and 2, opened by `beatedit_open` (skin button)
+    for (int deck = 1; deck <= BeatEditor::kNumDecks; ++deck) {
+        const QString group = QStringLiteral("[Channel%1]").arg(deck);
+        auto* pOpen = new ControlProxy(group, QStringLiteral("beatedit_open"), this);
+        pOpen->connectValueChanged(this, [this, group](double value) {
+            if (value > 0) {
+                openBeatEditor(group);
+            }
+        });
+    }
+
     // Initialise library exporter
     // This has to be done before switching to fullscreen
     m_pLibraryExporter = m_pCoreServices->getLibrary()->makeLibraryExporter(this);
@@ -1621,4 +1637,21 @@ void MixxxMainWindow::initializationProgressUpdate(int progress, const QString& 
         m_pLaunchImage->progress(progress, serviceName);
     }
     qApp->processEvents();
+}
+
+void MixxxMainWindow::openBeatEditor(const QString& group) {
+    if (m_pBeatEditorDialog && m_pBeatEditorDialog->group() == group) {
+        m_pBeatEditorDialog->raise();
+        m_pBeatEditorDialog->activateWindow();
+        return;
+    }
+    if (m_pBeatEditorDialog) {
+        m_pBeatEditorDialog->reject();
+    }
+    if (!PlayerInfo::instance().getTrackInfo(group)) {
+        return; // nothing to edit
+    }
+    m_pBeatEditorDialog = new DlgBeatEditor(group, m_pCoreServices->getSettings(), this);
+    m_pBeatEditorDialog->setAttribute(Qt::WA_DeleteOnClose);
+    m_pBeatEditorDialog->show();
 }
