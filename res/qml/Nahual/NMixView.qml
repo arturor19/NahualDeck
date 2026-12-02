@@ -19,6 +19,8 @@ Rectangle {
     // A tablet or a laptop is much taller than a phone: the decks keep a height that suits
     // the fingers and the rest goes to the waveforms, instead of stretching every pad.
     readonly property bool tall: height >= 500
+    // the mixer gets wider with the screen: 0 phone, 1 tablet, 2 wide screen (laptop)
+    readonly property int mixerSize: !tall ? 0 : width < 1200 ? 1 : 2
     readonly property real deckHeight: Math.min(400, Math.round(height * 0.62))
 
     color: "#0b0d10"
@@ -107,8 +109,8 @@ Rectangle {
                 Layout.fillHeight: true
                 // option of the View menu: more room between knobs and volume faders
                 Layout.maximumWidth: Layout.preferredWidth
-                Layout.preferredWidth: (wideControl.value > 0 ? 224 : 158) + (root.tall ? 90 : 0)
-                roomy: root.tall
+                Layout.preferredWidth: (wideControl.value > 0 ? 224 : 158) + [0, 42, 90][root.mixerSize]
+                size: root.mixerSize
                 bigEq: bigEqControl.value > 0
                 accent1: root.accent1
                 accent2: root.accent2
