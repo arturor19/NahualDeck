@@ -8,7 +8,7 @@ import Mixxx 1.0 as Mixxx
 import QtQuick
 import QtQuick.Layouts
 
-/// The big equalizer of one deck, over that deck: HIGH, MID and LOW with the whole
+/// The big equalizer of one deck, over that deck: LOW, MID and HIGH with the whole
 /// height, and a cut button under each. Opened by tapping H, M or L in the mixer when
 /// the option is on (see MixerState).
 Rectangle {
@@ -49,7 +49,7 @@ Rectangle {
                 radius: 9
                 text: "✕"
 
-                onTapped: MixerState.closeEq()
+                onTapped: MixerState.closeEq(eqPanel.channel)
             }
         }
         RowLayout {
@@ -59,9 +59,9 @@ Rectangle {
 
             Repeater {
                 model: [
-                    {"name": "HIGH", "key": "parameter3"},
+                    {"name": "LOW", "key": "parameter1"},
                     {"name": "MID", "key": "parameter2"},
-                    {"name": "LOW", "key": "parameter1"}
+                    {"name": "HIGH", "key": "parameter3"}
                 ]
 
                 ColumnLayout {

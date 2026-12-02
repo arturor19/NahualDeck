@@ -21,9 +21,13 @@ Item {
     // 0 hot cue, 1 keyboard, 2 pad fx 1, 3 pad fx 2, 4 beat jump, 5 beat loop, 6 sampler, 7 key shift
     required property int mode
     property bool trackLoaded: false
+    // SHIFT of the deck is on: an empty hot cue pad saves a loop
+    property bool shifted: false
 
     /// the armed action was carried out
     signal armedUsed
+    /// SHIFT + an empty hot cue pad: ask for the loop length; SHIFT is used up
+    signal loopRequested(int number)
 
     Loader {
         anchors.fill: parent
@@ -50,7 +54,10 @@ Item {
                     number: index + 1
                     trackLoaded: root.trackLoaded
 
+                    shifting: root.shifted
+
                     onCueDeleted: root.armedUsed()
+                    onLoopRequested: root.loopRequested(number)
                 }
             }
         }

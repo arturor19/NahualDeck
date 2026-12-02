@@ -31,7 +31,7 @@ Rectangle {
         value: modeRow.shifted && root.touchLayout
     }
     Loader {
-        active: MixerState.eqGroup === root.group && root.touchLayout
+        active: MixerState.eqOpen(root.group) && root.touchLayout
         anchors.fill: parent
         sourceComponent: NEqPanel {
             accent: root.accent
@@ -40,13 +40,30 @@ Rectangle {
         z: 20
     }
 
-    // another song: a pending deletion must not apply to its cues
+    // hot cue pad waiting for the length of its loop, 0 for none
+    property int loopSavePad: 0
+
+    Loader {
+        active: root.loopSavePad > 0
+        anchors.fill: parent
+        sourceComponent: NLoopSaveSheet {
+            accent: root.accent
+            group: root.group
+            number: root.loopSavePad
+
+            onClosed: root.loopSavePad = 0
+        }
+        z: 30
+    }
+
+    // another song: a pending deletion or loop must not apply to it
     onTrackChanged: cancelDeleting()
     onLoadedChanged: cancelDeleting()
 
     function cancelDeleting() {
         modeRow.armed = false;
         s2Panel.deleting = false;
+        loopSavePad = 0;
     }
 
     function formatTime(seconds) {
@@ -596,9 +613,14 @@ Rectangle {
                         group: root.group
                         armed: modeRow.armed
                         mode: modeRow.mode
+                        shifted: modeRow.shifted
                         trackLoaded: root.loaded
 
                         onArmedUsed: modeRow.armed = false
+                        onLoopRequested: number => {
+                            modeRow.shifted = false;
+                            root.loopSavePad = number;
+                        }
                     }
                 }
             }

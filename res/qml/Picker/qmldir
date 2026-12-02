@@ -2,3 +2,5 @@ singleton PickerState 1.0 PickerState.qml
 singleton PadFxState 1.0 PadFxState.qml
 singleton BeatEditState 1.0 BeatEditState.qml
 singleton MixerState 1.0 MixerState.qml
+singleton NdTheme 1.0 NdTheme.qml
+singleton NdSettings 1.0 NdSettings.qml
