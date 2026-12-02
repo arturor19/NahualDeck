@@ -75,6 +75,10 @@ jobs:
             '# autotools: with host and build equal it would try to run iOS programs' \
             'set(VCPKG_MAKE_BUILD_TRIPLET "--host=arm64-apple-darwin;--build=aarch64-apple-darwin")' \
             '# liblo builds command line tools that CMake would turn into app bundles' \
+            '# the old config.sub of mp3lame does not know "arm64-apple"' \
+            'if(PORT STREQUAL "mp3lame")' \
+            '  set(VCPKG_MAKE_BUILD_TRIPLET "--host=arm-apple-darwin;--build=aarch64-apple-darwin")' \
+            'endif()' \
             'if(PORT STREQUAL "liblo")' \
             '  set(VCPKG_CMAKE_CONFIGURE_OPTIONS "-DCMAKE_MACOSX_BUNDLE=OFF")' \
             'endif()' \
@@ -82,7 +86,8 @@ jobs:
           # Not used by the iOS build (no HID, bulk, PortMidi or keychain there).
           # Qt is asked for without its default features: they include D-Bus,
           # which does not exist on iOS. FFmpeg is asked for without avdevice, which
-          # uses macOS-only audio functions (and Mixxx does not need it).
+          # uses macOS-only audio functions (and Mixxx does not need it). Qt
+          # Multimedia would bring it back through its default FFmpeg backend.
           jq '.dependencies |= map(select((if type == "string" then . else .name end)
               | IN("qtapplicationmanager", "7zip", "bit7z", "grantlee", "portmidi",
                    "hidapi", "libusb") | not))
@@ -93,9 +98,11 @@ jobs:
                     else . end)
               | .features.qt6.dependencies |= (
                   map(select(. != "qtapplicationmanager" and . != "qtkeychain-qt6"
-                      and (type == "string" or .name != "qtbase")))
-                  + [{"name": "qtbase", "default-features": false, "features": [
-                      "async-io", "brotli", "concurrent", "dnslookup", "doubleconversion",
+                      and (type == "string" or (.name != "qtbase" and .name != "qtmultimedia"))))
+                  + [{"name": "qtmultimedia", "default-features": false,
+                      "features": ["qml", "widgets"]},
+                     {"name": "qtbase", "default-features": false, "features": [
+                      "async-io", "brotli", "concurrent", "doubleconversion",
                       "freetype", "gui", "harfbuzz", "icu", "jpeg", "network", "pcre2",
                       "png", "securetransport", "shared-mime-info", "sql", "sql-sqlite",
                       "testlib", "thread", "widgets", "zstd"]}])' \
