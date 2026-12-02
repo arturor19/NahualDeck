@@ -72,13 +72,25 @@ jobs:
             "set(VCPKG_OSX_DEPLOYMENT_TARGET $IOS_TARGET)" \
             'set(VCPKG_BUILD_TYPE release)' \
             "set(VCPKG_OSX_SYSROOT $SYSROOT)" \
+            '# autotools: with host and build equal it would try to run iOS programs' \
+            'set(VCPKG_MAKE_BUILD_TRIPLET "--host=arm64-apple-darwin;--build=aarch64-apple-darwin")' \
+            '# liblo builds command line tools that CMake would turn into app bundles' \
+            'if(PORT STREQUAL "liblo")' \
+            '  set(VCPKG_CMAKE_CONFIGURE_OPTIONS "-DCMAKE_MACOSX_BUNDLE=OFF")' \
+            'endif()' \
             > "overlay/triplets/$TRIPLET.cmake"
           # Not used by the iOS build (no HID, bulk, PortMidi or keychain there).
           # Qt is asked for without its default features: they include D-Bus,
-          # which does not exist on iOS.
+          # which does not exist on iOS. FFmpeg is asked for without avdevice, which
+          # uses macOS-only audio functions (and Mixxx does not need it).
           jq '.dependencies |= map(select((if type == "string" then . else .name end)
               | IN("qtapplicationmanager", "7zip", "bit7z", "grantlee", "portmidi",
                    "hidapi", "libusb") | not))
+              | .dependencies |= map(if type == "object" and .name == "ffmpeg"
+                    then {"name": "ffmpeg", "default-features": false, "features": [
+                        "avcodec", "avfilter", "avformat", "swresample", "swscale",
+                        "fedora-ffmpeg-free-safe"]}
+                    else . end)
               | .features.qt6.dependencies |= (
                   map(select(. != "qtapplicationmanager" and . != "qtkeychain-qt6"
                       and (type == "string" or .name != "qtbase")))
