@@ -16,6 +16,10 @@ Rectangle {
     readonly property color accent1: NdTheme.accent1
     readonly property color accent2: NdTheme.accent2
     readonly property color brand: NdTheme.brand
+    // A tablet or a laptop is much taller than a phone: the decks keep a height that suits
+    // the fingers and the rest goes to the waveforms, instead of stretching every pad.
+    readonly property bool tall: height >= 500
+    readonly property real deckHeight: Math.min(400, Math.round(height * 0.62))
 
     color: "#0b0d10"
 
@@ -46,7 +50,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.maximumHeight: Layout.preferredHeight
-            Layout.preferredHeight: root.touchLayout ? 80 : 108
+            Layout.preferredHeight: root.tall ? root.height - root.deckHeight - 8 : root.touchLayout ? 80 : 108
 
             Column {
                 anchors.fill: parent
@@ -102,8 +106,9 @@ Rectangle {
             NMixer {
                 Layout.fillHeight: true
                 // option of the View menu: more room between knobs and volume faders
-                Layout.maximumWidth: wideControl.value > 0 ? 224 : 158
-                Layout.preferredWidth: wideControl.value > 0 ? 224 : 158
+                Layout.maximumWidth: Layout.preferredWidth
+                Layout.preferredWidth: (wideControl.value > 0 ? 224 : 158) + (root.tall ? 90 : 0)
+                roomy: root.tall
                 bigEq: bigEqControl.value > 0
                 accent1: root.accent1
                 accent2: root.accent2
