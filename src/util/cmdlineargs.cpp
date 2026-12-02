@@ -102,6 +102,11 @@ CmdlineArgs::CmdlineArgs()
                           .append("/"))
 #endif
 {
+#if defined(Q_OS_IOS) && defined(MIXXX_USE_QML)
+    // iOS starts the app without arguments, and then parse() returns at once: the
+    // touch interface has to be chosen here.
+    m_qml = true;
+#endif
 }
 
 namespace {
