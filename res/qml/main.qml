@@ -12,6 +12,9 @@ ApplicationWindow {
 
     readonly property bool isMobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property int designWidth: 1792
+    // The touch screens are laid out for a phone (about 870x390 points). A tablet has far
+    // more points, so there everything is drawn bigger: easy targets for the fingers.
+    readonly property real uiScale: Qt.platform.os === "ios" ? Math.max(1, Math.min(width / 900, height / 540)) : 1
     readonly property int designHeight: 1008
 
     color: Theme.backgroundColor
@@ -43,7 +46,10 @@ ApplicationWindow {
     Loader {
         id: content
 
-        anchors.fill: parent
+        height: parent.height / root.uiScale
+        scale: root.uiScale
+        transformOrigin: Item.TopLeft
+        width: parent.width / root.uiScale
 
         active: Mixxx.Core.ready
         asynchronous: true

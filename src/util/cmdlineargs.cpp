@@ -478,6 +478,10 @@ bool CmdlineArgs::parse(const QStringList& arguments, CmdlineArgs::ParseMode mod
     m_stats = parser.isSet(stats);
 #ifdef MIXXX_USE_QML
     m_qml = parser.isSet(qml);
+#ifdef Q_OS_IOS
+    // there is no command line on iOS, and only the new interface is made for touch
+    m_qml = true;
+#endif
     if (parser.isSet(qmlDeprecated)) {
         m_qml |= true;
         qWarning() << "The argument '--qml' is deprecated and will be soon "

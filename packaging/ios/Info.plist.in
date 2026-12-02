@@ -49,10 +49,14 @@
     <key>NSAppleMusicUsageDescription</key>
     <string>Mixxx accesses the Apple Music library to presents its tracks and playlists in the library.</string>
 
+    <!-- a DJ console: only landscape, the whole screen -->
+    <key>UIRequiresFullScreen</key>
+    <true/>
+    <key>UIStatusBarHidden</key>
+    <true/>
+
     <key>UISupportedInterfaceOrientations</key>
     <array>
-        <string>UIInterfaceOrientationPortrait</string>
-        <string>UIInterfaceOrientationPortraitUpsideDown</string>
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>

@@ -20,6 +20,8 @@ Item {
     property alias editDeck: editDeckButton.checked
     property var focusedDeck: null
     property alias maximizeLibrary: maximizeLibraryButton.checked
+    // a phone or a tablet: no mouse, no keyboard
+    readonly property bool isTouchDevice: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property int numDecks: 4
     readonly property int numPreviewDecks: 1
     readonly property int numSamplers: 16
@@ -134,7 +136,7 @@ Item {
                     text: "Library"
                     // On Android songs are chosen in the Load picker (TrackPicker.qml), which has
                     // the sources, the search and an on-screen keyboard: this view is not needed.
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
 
                     onCheckedChanged: () => {
                         showMaximizedLibrary.value = this.checked;
@@ -158,7 +160,7 @@ Item {
                     checkable: true
                     text: "Effects"
                     // these three do nothing yet in this interface: not worth the room on a phone
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
                 }
                 Skin.Button {
                     id: showAuxButton
@@ -166,7 +168,7 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Aux"
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
                 }
                 Skin.Button {
                     id: showSamplersButton
@@ -174,7 +176,7 @@ Item {
                     activeColor: Theme.white
                     checkable: true
                     text: "Sampler"
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
                 }
                 Item {
                     Layout.fillWidth: true
@@ -219,14 +221,14 @@ Item {
                     checkable: true
                     text: "Edit"
                     // rearranges the classic view: not something for a phone
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
                 }
                 Skin.Button {
                     id: showDevToolsButton
 
                     activeColor: Theme.white
                     checkable: true
-                    visible: Qt.platform.os !== "android"
+                    visible: !root.isTouchDevice
                     checked: devToolsWindow.visible
                     text: "Develop"
 
@@ -737,7 +739,7 @@ Item {
                 Loader {
                     id: library
 
-                    active: Qt.platform.os !== "android" && (root.maximizeLibrary || root.height - mixer.height >= 400)
+                    active: !root.isTouchDevice && (root.maximizeLibrary || root.height - mixer.height >= 400)
                     width: parent.width
 
                     sourceComponent: Component {
