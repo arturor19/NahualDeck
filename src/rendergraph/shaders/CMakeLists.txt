@@ -30,7 +30,11 @@ endif()
 
 if(TARGET rendergraph_gl)
   # USE_QSHADER_FOR_GL is set in src/rendergraph/CMakeLists.txt when Qt >= 6.6
-  if(USE_QSHADER_FOR_GL)
+  if(USE_QSHADER_FOR_GL AND CMAKE_GENERATOR STREQUAL "Xcode")
+    # Xcode does not allow two targets to generate the same files, and
+    # rendergraph_sg already generates them in this directory.
+    add_subdirectory(xcode_gl)
+  elseif(USE_QSHADER_FOR_GL)
     # Add the .qsb shader bundles; rendergraph::MaterialShader will use
     # QShader to extract the GLSL shader from the bundle.
     message(STATUS "Adding qsb shaders to rendergraph_gl")
