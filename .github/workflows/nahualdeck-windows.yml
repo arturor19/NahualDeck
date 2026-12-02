@@ -70,6 +70,14 @@ jobs:
           cmake --install build --config Release --prefix "stage\$name"
           $exe = Get-ChildItem "stage\$name" -Recurse -Filter mixxx.exe | Select-Object -First 1
           if (-not $exe) { throw "mixxx.exe is not in the package" }
+          # the Visual C++ runtime next to the program: a clean Windows does not have it
+          $crt = Get-ChildItem (Join-Path $env:VCToolsRedistDir "x64") -Directory -Filter "Microsoft.VC*.CRT" |
+            Select-Object -First 1
+          if (-not $crt) { throw "the Visual C++ runtime was not found" }
+          Copy-Item (Join-Path $crt.FullName "*.dll") $exe.DirectoryName
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            if (-not (Test-Path (Join-Path $exe.DirectoryName $dll))) { throw "$dll is missing" }
+          }
           # its own settings and library, apart from an installed Mixxx
           Set-Content -Path (Join-Path $exe.DirectoryName "NahualDeck.bat") -Encoding ascii -Value @(
             '@echo off',
