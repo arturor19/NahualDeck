@@ -63,28 +63,31 @@ Item {
 
         anchors.fill: parent
     }
-    MouseArea {
+    // a handler, not a MouseArea: every finger on its own button works at the same time
+    // (a MouseArea only follows one touch)
+    TapHandler {
         id: area
 
         property bool longFired: false
 
-        anchors.fill: parent
-        // the waveform and the knobs around must not take a touch that started on a button
-        preventStealing: true
+        // takes the touch for good: the waveform and the knobs around must not steal it
+        gesturePolicy: TapHandler.ReleaseWithinBounds
 
-        onCanceled: root.up()
-        onClicked: {
-            if (!longFired)
-                root.tapped();
-        }
-        onPressAndHold: {
+        onLongPressed: {
             longFired = true;
             root.longPressed();
         }
-        onPressed: {
-            longFired = false;
-            root.down();
+        onPressedChanged: {
+            if (pressed) {
+                longFired = false;
+                root.down();
+            } else {
+                root.up();
+            }
         }
-        onReleased: root.up()
+        onTapped: {
+            if (!longFired)
+                root.tapped();
+        }
     }
 }

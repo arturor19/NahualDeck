@@ -1522,6 +1522,7 @@ add_library(
   src/mixer/microphone.cpp
   src/mixer/beateditor.cpp
   src/mixer/mixeroptions.cpp
+  src/mixer/themeoptions.cpp
   src/mixer/padsamples.cpp
   src/mixer/verifiedgrids.cpp
   src/library/prep/trackprep.cpp
@@ -2897,6 +2898,7 @@ if(BUILD_TESTING)
     src/test/barpersistencetest.cpp
     src/test/beateditortest.cpp
     src/test/mixeroptionstest.cpp
+    src/test/themeoptionstest.cpp
     src/test/dlgbeateditortest.cpp
     src/test/trackpreptest.cpp
     src/test/rekordboxxmltest.cpp

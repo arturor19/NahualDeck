@@ -125,6 +125,7 @@ class HotcueControl : public QObject {
     void slotHotcueSet(double v);
     void slotHotcueSetCue(double v);
     void slotHotcueSetLoop(double v);
+    void slotHotcueSaveLoop(double v);
     void slotHotcueGoto(double v);
     void slotHotcueGotoAndPlay(double v);
     void slotHotcueGotoAndStop(double v);
@@ -142,6 +143,7 @@ class HotcueControl : public QObject {
 
   signals:
     void hotcueSet(HotcueControl* pHotcue, double v, HotcueSetMode mode);
+    void hotcueSaveLoop(HotcueControl* pHotcue, double beats);
     void hotcueGoto(HotcueControl* pHotcue, double v);
     void hotcueGotoAndPlay(HotcueControl* pHotcue, double v);
     void hotcueGotoAndStop(HotcueControl* pHotcue, double v);
@@ -173,6 +175,7 @@ class HotcueControl : public QObject {
     std::unique_ptr<ControlPushButton> m_hotcueSet;
     std::unique_ptr<ControlPushButton> m_hotcueSetCue;
     std::unique_ptr<ControlPushButton> m_hotcueSetLoop;
+    std::unique_ptr<ControlObject> m_hotcueSaveLoop;
     std::unique_ptr<ControlPushButton> m_hotcueGoto;
     std::unique_ptr<ControlPushButton> m_hotcueGotoAndPlay;
     std::unique_ptr<ControlPushButton> m_hotcueGotoAndStop;
@@ -231,6 +234,8 @@ class CueControl : public EngineControl {
     void trackAnalyzed();
     void trackCuesUpdated();
     void hotcueSet(HotcueControl* pControl, double v, HotcueSetMode mode);
+    void hotcueLoopMark(double v);
+    void hotcueSaveLoop(HotcueControl* pControl, double beats);
     void hotcueGoto(HotcueControl* pControl, double v);
     void hotcueGotoAndPlay(HotcueControl* pControl, double v);
     void hotcueGotoAndStop(HotcueControl* pControl, double v);
@@ -303,6 +308,7 @@ class CueControl : public EngineControl {
     void setHotcueFocusIndex(int hotcueIndex);
     int getHotcueFocusIndex() const;
     mixxx::RgbColor colorFromConfig(const ConfigKey& configKey);
+    mixxx::RgbColor loopCueColor(int hotcueIndex);
 
     void jumpTo(mixxx::audio::FramePos currentPosition,
             mixxx::audio::FramePos source,
@@ -320,6 +326,10 @@ class CueControl : public EngineControl {
     parented_ptr<ControlProxy> m_pLoopEnabled;
     parented_ptr<ControlProxy> m_pBeatLoopActivate;
     parented_ptr<ControlProxy> m_pBeatLoopSize;
+
+    // Where a loop saved with `hotcue_N_saveloop` starts, see hotcueLoopMark()
+    std::unique_ptr<ControlPushButton> m_pHotcueLoopMark;
+    mixxx::audio::FramePos m_loopMarkPosition;
     bool m_bypassCueSetByPlay;
     ControlValueAtomic<mixxx::audio::FramePos> m_usedSeekOnLoadPosition;
 

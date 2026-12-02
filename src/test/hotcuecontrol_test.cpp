@@ -1528,3 +1528,76 @@ TEST_F(HotcueControlTest, SavedLoopUseLoopInOutWhileActive) {
     EXPECT_FRAMEPOS_EQ_CONTROL(mixxx::audio::kStartFramePos, m_pHotcue1Position);
     EXPECT_FRAMEPOS_EQ_CONTROL(loopEndPosition, m_pHotcue1EndPosition);
 }
+
+TEST_F(HotcueControlTest, SaveLoopFromMarkDoesNotTurnItOn) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const mixxx::audio::FrameDiff_t beatLengthFrames = getBeatLengthFrames(pTrack);
+    ControlProxy mark(m_sGroup1, "hotcue_loop_mark");
+    ControlProxy saveLoop(m_sGroup1, "hotcue_1_saveloop");
+
+    mark.set(1);
+    mark.set(0);
+    // the track goes on while the length is chosen
+    setCurrentFramePosition(mixxx::audio::FramePos(4 * beatLengthFrames));
+    saveLoop.set(8);
+    saveLoop.set(0);
+
+    EXPECT_DOUBLE_EQ(static_cast<double>(HotcueControl::Status::Set), m_pHotcue1Status->get());
+    EXPECT_FRAMEPOS_EQ_CONTROL(mixxx::audio::kStartFramePos, m_pHotcue1Position);
+    EXPECT_FRAMEPOS_EQ_CONTROL(
+            mixxx::audio::FramePos(8 * beatLengthFrames), m_pHotcue1EndPosition);
+    EXPECT_FALSE(m_pLoopEnabled->toBool());
+
+    // a pad that is taken is not overwritten
+    saveLoop.set(4);
+    saveLoop.set(0);
+    EXPECT_FRAMEPOS_EQ_CONTROL(
+            mixxx::audio::FramePos(8 * beatLengthFrames), m_pHotcue1EndPosition);
+
+    // the same length works again once the pad is free
+    m_pHotcue1Clear->set(1);
+    m_pHotcue1Clear->set(0);
+    saveLoop.set(4);
+    EXPECT_FRAMEPOS_EQ_CONTROL(
+            mixxx::audio::FramePos(4 * beatLengthFrames), m_pHotcue1EndPosition);
+}
+
+TEST_F(HotcueControlTest, SaveLoopStartsAtTheLoopThatIsOn) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const mixxx::audio::FrameDiff_t beatLengthFrames = getBeatLengthFrames(pTrack);
+    ControlProxy mark(m_sGroup1, "hotcue_loop_mark");
+    ControlProxy saveLoop(m_sGroup1, "hotcue_1_saveloop");
+
+    const mixxx::audio::FramePos loopStart(2 * beatLengthFrames);
+    const mixxx::audio::FramePos loopEnd(3 * beatLengthFrames);
+    m_pChannel1->getEngineBuffer()->setLoop(loopStart, loopEnd, true);
+    mark.set(1);
+    saveLoop.set(4);
+
+    EXPECT_FRAMEPOS_EQ_CONTROL(loopStart, m_pHotcue1Position);
+    EXPECT_FRAMEPOS_EQ_CONTROL(
+            mixxx::audio::FramePos(6 * beatLengthFrames), m_pHotcue1EndPosition);
+    // the loop that was on is left as it was
+    EXPECT_FRAMEPOS_EQ_CONTROL(loopEnd, m_pLoopEndPosition);
+}
+
+TEST_F(HotcueControlTest, SaveLoopNeedsAMarkAndRoom) {
+    loadTestTrackWithBpm(120.0);
+    ControlProxy mark(m_sGroup1, "hotcue_loop_mark");
+    ControlProxy saveLoop(m_sGroup1, "hotcue_1_saveloop");
+
+    saveLoop.set(4);
+    EXPECT_DOUBLE_EQ(static_cast<double>(HotcueControl::Status::Empty), m_pHotcue1Status->get());
+
+    // longer than the whole track
+    mark.set(1);
+    saveLoop.set(100000);
+    EXPECT_DOUBLE_EQ(static_cast<double>(HotcueControl::Status::Empty), m_pHotcue1Status->get());
+
+    // the mark does not carry over to another track
+    unloadTrack();
+    ProcessBuffer();
+    loadTestTrackWithBpm(120.0);
+    saveLoop.set(4);
+    EXPECT_DOUBLE_EQ(static_cast<double>(HotcueControl::Status::Empty), m_pHotcue1Status->get());
+}

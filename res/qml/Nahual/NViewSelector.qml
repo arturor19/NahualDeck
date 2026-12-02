@@ -1,4 +1,5 @@
 import "../Lang"
+import "../Picker"
 import ".." as Skin
 import "../Theme"
 import Mixxx 1.0 as Mixxx
@@ -168,6 +169,19 @@ Skin.Button {
                             key: option.modelData.key
                         }
                     }
+                }
+            }
+            NButton {
+                accent: "#62bfa9"
+                fontSize: 13
+                height: 38
+                objectName: "colorsButton"
+                text: Lang.t("Colors…", "Colores…")
+                width: parent.width
+
+                onTapped: {
+                    NdTheme.sheetOpen = true;
+                    menu.close();
                 }
             }
             Text {

@@ -1,6 +1,7 @@
 import "Lang"
 import "." as Skin
 import "Nahual" as Nahual
+import "Picker"
 import Mixxx 1.0 as Mixxx
 import QtQuick 2.12
 import QtQuick.Controls
@@ -253,11 +254,7 @@ Item {
                     icon.width: 16
                     implicitWidth: implicitHeight
 
-                    onClicked: {
-                        if (!settingsPopup.opened) {
-                            settingsPopup.open();
-                        }
-                    }
+                    onClicked: NdSettings.open = true
                     onPressAndHold: {
                         Mixxx.PreferencesDialog.show();
                     }
@@ -784,6 +781,16 @@ Item {
         }
     }
     Nahual.NLanguageStore {
+    }
+    Nahual.NThemeStore {
+    }
+    Nahual.NSettingsSheet {
+        onAdvancedRequested: {
+            if (!settingsPopup.opened)
+                settingsPopup.open();
+        }
+    }
+    Nahual.NThemeSheet {
     }
     Nahual.NPadFxSheet {
     }

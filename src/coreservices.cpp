@@ -31,6 +31,7 @@
 #include "library/trackcollectionmanager.h"
 #include "mixer/beateditor.h"
 #include "mixer/mixeroptions.h"
+#include "mixer/themeoptions.h"
 #include "mixer/padsamples.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
@@ -553,6 +554,7 @@ void CoreServices::initialize() {
     // needs the decks and the effect units
     m_pPadFx = std::make_unique<PadFx>(m_pEffectsManager, pConfig);
     m_pMixerOptions = std::make_unique<MixerOptions>(pConfig);
+    m_pThemeOptions = std::make_unique<ThemeOptions>(pConfig);
     m_pBeatEditor = std::make_unique<BeatEditor>(m_pEffectsManager,
             [this](const TrackPointer& pTrack) {
                 // does nothing if the track has not changed
@@ -965,6 +967,7 @@ void CoreServices::finalize() {
     m_pPadFx.reset();
     m_pPadSamples.reset();
     m_pBeatEditor.reset();
+    m_pThemeOptions.reset();
     m_pMixerOptions.reset();
     CLEAR_AND_CHECK_DELETED(m_pPlayerManager);
 

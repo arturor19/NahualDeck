@@ -13,9 +13,9 @@ Rectangle {
 
     required property bool touchLayout
     property bool s2Layout: false
-    readonly property color accent1: "#6a9fd8"
-    readonly property color accent2: "#d49a6e"
-    readonly property color brand: "#62bfa9"
+    readonly property color accent1: NdTheme.accent1
+    readonly property color accent2: NdTheme.accent2
+    readonly property color brand: NdTheme.brand
 
     color: "#0b0d10"
 

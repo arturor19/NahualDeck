@@ -132,6 +132,14 @@ CueControl::CueControl(const QString& group,
             &CueControl::passthroughChanged,
             Qt::DirectConnection);
 
+    m_pHotcueLoopMark = std::make_unique<ControlPushButton>(
+            ConfigKey(group, "hotcue_loop_mark"));
+    connect(m_pHotcueLoopMark.get(),
+            &ControlObject::valueChanged,
+            this,
+            &CueControl::hotcueLoopMark,
+            Qt::DirectConnection);
+
     m_pSortHotcuesByPos = std::make_unique<ControlPushButton>(ConfigKey(group, "sort_hotcues"));
     connect(m_pSortHotcuesByPos.get(),
             &ControlObject::valueChanged,
@@ -441,6 +449,11 @@ void CueControl::connectControls() {
                 &CueControl::hotcueSet,
                 Qt::DirectConnection);
         connect(pControl,
+                &HotcueControl::hotcueSaveLoop,
+                this,
+                &CueControl::hotcueSaveLoop,
+                Qt::DirectConnection);
+        connect(pControl,
                 &HotcueControl::hotcueGoto,
                 this,
                 &CueControl::hotcueGoto,
@@ -595,6 +608,7 @@ void CueControl::trackLoaded(TrackPointer pNewTrack) {
         m_n60dBSoundStartPosition.setValue(Cue::kNoPosition);
         setHotcueFocusIndex(Cue::kNoHotCue);
         m_pLoadedTrack.reset();
+        m_loopMarkPosition = mixxx::audio::kInvalidFramePos;
         m_usedSeekOnLoadPosition.setValue(mixxx::audio::kStartFramePos);
     }
 
@@ -943,6 +957,68 @@ mixxx::RgbColor CueControl::colorFromConfig(const ConfigKey& configKey) {
     return hotcueColorPalette.at(colorIndex);
 };
 
+mixxx::RgbColor CueControl::loopCueColor(int hotcueIndex) {
+    if (getConfig()->getValue(ConfigKey("[Controls]", "auto_loop_colors"), false)) {
+        return m_colorPaletteSettings.getHotcueColorPalette().colorForHotcueIndex(hotcueIndex);
+    }
+    return colorFromConfig(ConfigKey("[Controls]", "LoopDefaultColorIndex"));
+}
+
+// Remembers where a loop would start now, so that the length can be chosen afterwards
+// while the track keeps playing: the start of the loop that is on, or else the current
+// position (quantized like a hot cue).
+void CueControl::hotcueLoopMark(double value) {
+    if (value <= 0) {
+        return;
+    }
+
+    auto lock = QMutexLocker(&m_trackMutex);
+    if (!m_pLoadedTrack) {
+        return;
+    }
+
+    m_loopMarkPosition = m_pLoopEnabled->toBool()
+            ? mixxx::audio::FramePos::fromEngineSamplePosMaybeInvalid(
+                      m_pLoopStartPosition->get())
+            : getQuantizedCurrentPosition();
+}
+
+// Saves a loop of `beats` beats from the marked position in an empty hot cue. Unlike
+// `hotcue_N_setloop` the loop is not turned on: the playback goes on as it was.
+void CueControl::hotcueSaveLoop(HotcueControl* pControl, double beats) {
+    if (beats <= 0) {
+        return;
+    }
+
+    auto lock = QMutexLocker(&m_trackMutex);
+    if (!m_pLoadedTrack || !m_loopMarkPosition.isValid() || pControl->getCue()) {
+        return;
+    }
+
+    const mixxx::BeatsPointer pBeats = m_pLoadedTrack->getBeats();
+    if (!pBeats) {
+        return;
+    }
+
+    const auto endPosition = pBeats->findNBeatsFromPosition(m_loopMarkPosition, beats);
+    const auto trackEndPosition =
+            mixxx::audio::FramePos::fromEngineSamplePosMaybeInvalid(
+                    m_pTrackSamples->get());
+    // a loop that does not fit before the end of the track is not saved
+    if (!endPosition.isValid() || !trackEndPosition.isValid() ||
+            endPosition > trackEndPosition) {
+        return;
+    }
+
+    const int hotcueIndex = pControl->getHotcueIndex();
+    m_pLoadedTrack->createAndAddCue(
+            mixxx::CueType::Loop,
+            hotcueIndex,
+            m_loopMarkPosition,
+            endPosition,
+            loopCueColor(hotcueIndex));
+}
+
 void CueControl::hotcueSet(HotcueControl* pControl, double value, HotcueSetMode mode) {
     // qDebug() << "CueControl::hotcueSet" << value;
 
@@ -1039,12 +1115,7 @@ void CueControl::hotcueSet(HotcueControl* pControl, double value, HotcueSetMode 
 
     mixxx::RgbColor color = mixxx::PredefinedColorPalettes::kDefaultCueColor;
     if (cueType == mixxx::CueType::Loop) {
-        ConfigKey autoLoopColorsKey("[Controls]", "auto_loop_colors");
-        if (getConfig()->getValue(autoLoopColorsKey, false)) {
-            color = m_colorPaletteSettings.getHotcueColorPalette().colorForHotcueIndex(hotcueIndex);
-        } else {
-            color = colorFromConfig(ConfigKey("[Controls]", "LoopDefaultColorIndex"));
-        }
+        color = loopCueColor(hotcueIndex);
     } else if (cueType == mixxx::CueType::Jump) {
         ConfigKey autoJumpColorsKey("[Controls]", "auto_jump_colors");
         if (getConfig()->getValue(autoJumpColorsKey, false)) {
@@ -2689,6 +2760,15 @@ HotcueControl::HotcueControl(const QString& group, int hotcueIndex)
             &HotcueControl::slotHotcueSetLoop,
             Qt::DirectConnection);
 
+    // the value is the length in beats; the same one twice in a row must work
+    m_hotcueSaveLoop = std::make_unique<ControlObject>(
+            keyForControl(QStringLiteral("saveloop")), false);
+    connect(m_hotcueSaveLoop.get(),
+            &ControlObject::valueChanged,
+            this,
+            &HotcueControl::slotHotcueSaveLoop,
+            Qt::DirectConnection);
+
     m_hotcueGoto = std::make_unique<ControlPushButton>(keyForControl(QStringLiteral("goto")));
     connect(m_hotcueGoto.get(),
             &ControlObject::valueChanged,
@@ -2791,6 +2871,10 @@ void HotcueControl::slotHotcueSetCue(double v) {
 
 void HotcueControl::slotHotcueSetLoop(double v) {
     emit hotcueSet(this, v, HotcueSetMode::Loop);
+}
+
+void HotcueControl::slotHotcueSaveLoop(double v) {
+    emit hotcueSaveLoop(this, v);
 }
 
 void HotcueControl::slotHotcueGoto(double v) {
