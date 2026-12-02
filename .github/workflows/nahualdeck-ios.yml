@@ -159,7 +159,8 @@ jobs:
         run: |
           set -o pipefail
           cmake --build build --config Release --target mixxx --parallel 3 \
-            -- -quiet CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
+            -- -quiet CODE_SIGNING_ALLOWED=NO \
+            -IDEBuildingContinueBuildingAfterErrors=YES 2>&1 | tee build.log
 
       - name: Package the IPA
         if: matrix.target == 'device'
