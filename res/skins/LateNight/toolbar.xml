@@ -5,6 +5,29 @@
     <SizePolicy>e,min</SizePolicy>
     <Children>
 
+      <WidgetGroup><!-- NahualDeck: restart with the touch interface -->
+        <SizePolicy>min,min</SizePolicy>
+        <Layout>horizontal</Layout>
+        <Children>
+          <Template src="skins:LateNight/controls/button_2state.xml">
+            <SetVariable name="TooltipId"></SetVariable>
+            <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
+            <SetVariable name="Size">56f,20f</SetVariable>
+            <SetVariable name="state_0_text">TOUCH</SetVariable>
+            <SetVariable name="state_1_text">TOUCH</SetVariable>
+            <SetVariable name="ConfigKey">[NdUi],touch_view</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <ObjectName>ToolbarSeparator</ObjectName>
+            <Size>12f,9min</Size>
+          </WidgetGroup>
+        </Children>
+        <Connection>
+          <ConfigKey>[NdUi],touch_view_available</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+
       <Template src="skins:LateNight/controls/button_2state.xml">
         <SetVariable name="TooltipId">maximize_library</SetVariable>
         <SetVariable name="ObjectName">GuiToggleButton</SetVariable>

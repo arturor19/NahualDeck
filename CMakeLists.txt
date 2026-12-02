@@ -1717,6 +1717,7 @@ add_library(
   src/util/taskmonitor.cpp
   src/util/time.cpp
   src/util/timer.cpp
+  src/util/uiswitch.cpp
   src/util/valuetransformer.cpp
   src/util/versionstore.cpp
   src/util/widgethelper.cpp

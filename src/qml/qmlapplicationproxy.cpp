@@ -12,6 +12,7 @@
 #include "controllers/keyboard/keyboardeventfilter.h"
 #include "defs_urls.h"
 #include "moc_qmlapplicationproxy.cpp"
+#include "util/uiswitch.h"
 #include "preferences/configobject.h"
 #include "util/cmdlineargs.h"
 #include "util/experiment.h"
@@ -59,6 +60,12 @@ void QmlApplicationProxy::setKeyboardShortcutsEnabled(bool enabled) {
         return;
     }
     s_pKeyboardEventFilter->setEnabled(enabled);
+}
+
+void QmlApplicationProxy::switchToDesktopView() {
+    mixxx::uiswitch::request(false);
+    // after the touch that asked for it has been handled
+    QMetaObject::invokeMethod(qApp, &QCoreApplication::quit, Qt::QueuedConnection);
 }
 
 bool QmlApplicationProxy::developerMode() const {

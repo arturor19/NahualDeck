@@ -65,6 +65,8 @@ class QmlApplicationProxy : public QObject {
     Q_INVOKABLE QString menuShortcut(
             const QString& command, const QString& defaultShortcut) const;
     Q_INVOKABLE void reloadSkin();
+    /// close and start again with the desktop interface
+    Q_INVOKABLE void switchToDesktopView();
     // Live check (Android only, false elsewhere): controllers are only enumerated at
     // start-up, so the UI needs this to notice that one was plugged in or removed.
     Q_INVOKABLE bool isMidiDeviceConnected(const QString& namePart) const;

@@ -13,6 +13,8 @@ Rectangle {
     required property color accent1
     required property color accent2
     required property color brand
+    // 0 phone, 1 tablet, 2 wide screen: bigger knobs and fader handles
+    property int size: 0
     // option of the View menu: a tap on H, M or L opens the big equalizer of that deck
     property bool bigEq: false
     // same distance above the controls (to the frame) and below them (to the line)
@@ -33,7 +35,7 @@ Rectangle {
         readonly property string eqGroup: "[EqualizerRack1_" + channel + "_Effect1]"
         required property bool clipping
         // smaller on a screen too short for five knobs of the usual size
-        readonly property real knobSize: Math.min(34, (height + 2 * root.rowMargin - 24) / 5)
+        readonly property real knobSize: Math.min([34, 40, 48][root.size], (height + 2 * root.rowMargin - 24) / 5)
         // the space between the frame and the line also counts the margins around the row
         readonly property real gap: (height + 2 * root.rowMargin - 5 * knobSize) / 6
         // the deck's quick effect (the "Filter" knob of the classic view)
@@ -78,6 +80,7 @@ Rectangle {
 
                 onOpened: MixerState.toggleEq(side.channel)
                 group: isFx ? side.fxGroup : isGain ? side.channel : side.eqGroup
+                fontScale: [1, 1.1, 1.25][root.size]
                 height: side.knobSize
                 key: modelData.key
                 letter: modelData.letter
@@ -106,8 +109,8 @@ Rectangle {
         Layout.preferredWidth: 1
         fill: true
         handleOnly: true
-        handleLength: 40
-        handleWidth: 28
+        handleLength: [40, 48, 52][root.size]
+        handleWidth: [28, 30, 36][root.size]
         key: "volume"
     }
 
@@ -164,11 +167,11 @@ Rectangle {
         }
         NFader {
             Layout.fillWidth: true
-            Layout.preferredHeight: 38
+            Layout.preferredHeight: root.size > 0 ? 46 : 38
             accent: root.brand
             centerMark: true
             group: "[Master]"
-            handleLength: 46
+            handleLength: [46, 54, 60][root.size]
             key: "crossfader"
             orientation: Qt.Horizontal
             resetOnDoubleTap: true

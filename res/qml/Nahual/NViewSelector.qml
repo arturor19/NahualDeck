@@ -184,6 +184,27 @@ Skin.Button {
                     menu.close();
                 }
             }
+            // restarts the program, so it takes a second tap
+            NButton {
+                property bool armed: false
+
+                accent: armed ? "#ff4d57" : "#8b96a3"
+                fontSize: 13
+                height: 38
+                lit: armed
+                objectName: "desktopViewButton"
+                text: armed ? Lang.t("Tap again: the app restarts", "Toca otra vez: la app se reinicia") : Lang.t("Desktop version", "Versión de escritorio")
+                visible: Qt.platform.os !== "android" && Qt.platform.os !== "ios"
+                width: parent.width
+
+                onTapped: {
+                    if (armed)
+                        Mixxx.Application.switchToDesktopView();
+                    else
+                        armed = true;
+                }
+                onVisibleChanged: armed = false
+            }
             Text {
                 color: "#aab4bf"
                 font.family: Theme.fontFamily
