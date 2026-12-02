@@ -103,7 +103,7 @@ jobs:
                       "features": ["qml", "widgets"]},
                      {"name": "qtbase", "default-features": false, "features": [
                       "async-io", "brotli", "concurrent", "doubleconversion",
-                      "freetype", "gui", "harfbuzz", "icu", "jpeg", "network", "pcre2",
+                      "freetype", "gles2", "gui", "harfbuzz", "icu", "jpeg", "network", "pcre2",
                       "png", "securetransport", "shared-mime-info", "sql", "sql-sqlite",
                       "testlib", "thread", "widgets", "zstd"]}])' \
             vcpkg.json > vcpkg.json.new
