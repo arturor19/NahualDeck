@@ -35,7 +35,7 @@ Rectangle {
         readonly property string eqGroup: "[EqualizerRack1_" + channel + "_Effect1]"
         required property bool clipping
         // smaller on a screen too short for five knobs of the usual size
-        readonly property real knobSize: Math.min([34, 40, 48][root.size], (height + 2 * root.rowMargin - 24) / 5)
+        readonly property real knobSize: Math.min([34, 36, 48][root.size], (height + 2 * root.rowMargin - 24) / 5)
         // the space between the frame and the line also counts the margins around the row
         readonly property real gap: (height + 2 * root.rowMargin - 5 * knobSize) / 6
         // the deck's quick effect (the "Filter" knob of the classic view)
