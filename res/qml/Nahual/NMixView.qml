@@ -21,7 +21,8 @@ Rectangle {
     readonly property bool tall: height >= 500
     // the mixer gets wider with the screen: 0 phone, 1 tablet, 2 wide screen (laptop)
     readonly property int mixerSize: !tall ? 0 : width < 1200 ? 1 : 2
-    readonly property real deckHeight: Math.min(400, Math.round(height * 0.62))
+    // on a tablet the decks are narrow: lower ones keep the pads close to square
+    readonly property real deckHeight: mixerSize === 1 ? Math.min(320, Math.round(height * 0.52)) : Math.min(400, Math.round(height * 0.62))
 
     color: "#0b0d10"
 
