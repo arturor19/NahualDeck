@@ -146,7 +146,7 @@ jobs:
             "-DMIXXX_VCPKG_ROOT=$HOME/vcpkg" \
             "-DVCPKG_TARGET_TRIPLET=$TRIPLET" \
             "-DVCPKG_DEFAULT_HOST_TRIPLET=$HOST_TRIPLET" \
-            -DCMAKE_XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY=2 \
+            "-DCMAKE_XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY=1,2" \
             -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
             -DIOS_BUNDLE_NAME=NahualDeck \
             -DIOS_BUNDLE_IDENTIFIER=org.nahualdeck.app \
@@ -169,7 +169,7 @@ jobs:
           test -n "$app"
           mkdir -p ipa/Payload out
           cp -R "$app" ipa/Payload/
-          (cd ipa && zip -qry "../out/NahualDeck-${GITHUB_SHA::10}-ipad-unsigned.ipa" Payload)
+          (cd ipa && zip -qry "../out/NahualDeck-${GITHUB_SHA::10}-ios-unsigned.ipa" Payload)
           ls -l out
 
       - name: Upload the IPA
@@ -181,24 +181,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Run on the iPad simulator
+      - name: Run on the iPad and iPhone simulators
         if: matrix.target == 'simulator'
         run: |
           app="$(find build -name NahualDeck.app -type d | head -1)"
           test -n "$app"
           mkdir -p shots
-          udid="$(xcrun simctl list devices available -j |
-              jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid"
-          xcrun simctl install "$udid" "$app"
-          xcrun simctl launch --stdout="$PWD/shots/app.log" --stderr="$PWD/shots/app.err" \
-              "$udid" org.nahualdeck.app
-          sleep 60
-          xcrun simctl io "$udid" screenshot shots/ipad.png
-          xcrun simctl spawn "$udid" launchctl list > shots/processes.txt
-          # fails if the app did not stay up
-          grep org.nahualdeck.app shots/processes.txt
+          failed=0
+          for kind in iPad iPhone; do
+            udid="$(xcrun simctl list devices available -j |
+                jq -r --arg k "$kind" '[.devices[][] | select(.name | startswith($k))][0].udid')"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid"
+            xcrun simctl install "$udid" "$app"
+            xcrun simctl launch --stdout="$PWD/shots/$kind.log" --stderr="$PWD/shots/$kind.err" \
+                "$udid" org.nahualdeck.app
+            sleep 60
+            xcrun simctl io "$udid" screenshot "shots/$kind.png"
+            xcrun simctl spawn "$udid" launchctl list > "shots/$kind-processes.txt"
+            # the app must still be up
+            grep org.nahualdeck.app "shots/$kind-processes.txt" || failed=1
+            xcrun simctl shutdown "$udid"
+          done
+          exit "$failed"
 
       - name: Upload the screenshot
         if: always() && matrix.target == 'simulator'

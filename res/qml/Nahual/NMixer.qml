@@ -103,15 +103,56 @@ Rectangle {
         Layout.preferredWidth: 6
         Layout.topMargin: 4
     }
-    component Volume: NFader {
+    // the volume of a deck, and above it the button to listen to that deck in the
+    // headphones before bringing it into the mix
+    component Volume: ColumnLayout {
+        id: strip
+
+        required property string group
+        required property color accent
+        readonly property bool cued: pflControl.value > 0
+
         Layout.fillHeight: true
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        fill: true
-        handleOnly: true
-        handleLength: [40, 48, 52][root.size]
-        handleWidth: [28, 30, 36][root.size]
-        key: "volume"
+        spacing: 4
+
+        NButton {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredHeight: [30, 38, 44][root.size]
+            Layout.preferredWidth: Math.min([34, 40, 52][root.size], strip.width)
+            accent: strip.accent
+            glow: strip.cued
+            objectName: "headphones" + strip.group
+            radius: 8
+            solid: strip.cued
+
+            onTapped: pflControl.value = strip.cued ? 0 : 1
+
+            Mixxx.ControlProxy {
+                id: pflControl
+
+                group: strip.group
+                key: "pfl"
+            }
+            NHeadphonesIcon {
+                anchors.centerIn: parent
+                color: strip.cued ? "#0b0d10" : "#f2f5f7"
+                height: 16
+                width: 19
+            }
+        }
+        NFader {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            accent: strip.accent
+            fill: true
+            group: strip.group
+            handleLength: [40, 48, 52][root.size]
+            handleOnly: true
+            handleWidth: [28, 30, 36][root.size]
+            key: "volume"
+        }
     }
 
     ColumnLayout {

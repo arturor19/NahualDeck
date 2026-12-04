@@ -112,8 +112,12 @@ Item {
         Rectangle {
             id: toolbar
 
+            // the console view has its own top bar: this one comes and goes with its ⋯
+            property bool shownInConsole: false
+
             color: Theme.toolbarBackgroundColor
-            height: 36
+            height: visible ? 36 : 0
+            visible: viewSelector.activeView !== "console" || shownInConsole
             radius: 1
             width: parent.width
 
@@ -272,10 +276,21 @@ Item {
             visible: active
             width: parent.width
 
-            sourceComponent: Component {
+            sourceComponent: viewSelector.activeView === "console" ? consoleComponent : mixComponent
+
+            Component {
+                id: mixComponent
+
                 Nahual.NMixView {
                     s2Layout: viewSelector.activeView === "s2"
                     touchLayout: viewSelector.activeView === "touch"
+                }
+            }
+            Component {
+                id: consoleComponent
+
+                Nahual.NConsoleView {
+                    onToolbarRequested: toolbar.shownInConsole = !toolbar.shownInConsole
                 }
             }
         }

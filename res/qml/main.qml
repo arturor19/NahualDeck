@@ -13,8 +13,9 @@ ApplicationWindow {
     readonly property bool isMobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property int designWidth: 1792
     // The touch screens are laid out for a phone (about 870x390 points). A tablet has far
-    // more points, so there everything is drawn bigger: easy targets for the fingers.
-    readonly property real uiScale: Qt.platform.os === "ios" ? Math.max(1, Math.min(width / 900, height / 540)) : 1
+    // more points, so there everything is drawn bigger: easy targets for the fingers. An
+    // iPhone narrower than that draws everything a little smaller, so that it all fits.
+    readonly property real uiScale: Qt.platform.os !== "ios" ? 1 : height >= 540 ? Math.max(1, Math.min(width / 900, height / 540)) : Math.min(1, width / 860, height / 390)
     readonly property int designHeight: 1008
 
     color: Theme.backgroundColor
