@@ -81,6 +81,15 @@ Loader {
                         }
                         NButton {
                             Layout.preferredHeight: 36
+                            Layout.preferredWidth: 180
+                            accent: "#62bfa9"
+                            objectName: "settingsFolders"
+                            text: Lang.t("Music folders…", "Carpetas de música…")
+
+                            onTapped: NdSettings.foldersOpen = true
+                        }
+                        NButton {
+                            Layout.preferredHeight: 36
                             Layout.preferredWidth: 130
                             accent: "#8b96a3"
                             glow: false

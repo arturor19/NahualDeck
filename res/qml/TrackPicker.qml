@@ -954,7 +954,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
-                    text: Lang.t("FLX4: press the knob again to load · turn it or SHIFT+press to cancel", "FLX4: pulsa otra vez la perilla para cargar · gírala o SHIFT+pulsar para cancelar")
+                    text: Lang.t("Controller: press the knob again to load · turn it or SHIFT+press to cancel", "Controlador: pulsa otra vez la perilla para cargar · gírala o SHIFT+pulsar para cancelar")
                     width: parent.width
                     wrapMode: Text.WordWrap
                 }

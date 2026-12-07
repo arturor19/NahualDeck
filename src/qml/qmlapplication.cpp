@@ -72,13 +72,11 @@ const QStringList kSkipQmlDirs = {
 };
 
 bool canWriteToExternalStorage() {
-    // API 30+ (Android 11+) requires MANAGE_EXTERNAL_STORAGE.
-    // Older: WRITE_EXTERNAL_STORAGE is granted at install time.
-    if (android_get_device_api_level() >= 30) {
-        return QJniObject::callStaticMethod<jboolean>(
-                "android/os/Environment", "isExternalStorageManager");
-    }
-    return true;
+    // "All files access" on Android 11+, the storage runtime permission before that.
+    return QJniObject::callStaticMethod<jboolean>("org/mixxx/MixxxPermissions",
+            "hasStorage",
+            "(Landroid/content/Context;)Z",
+            QNativeInterface::QAndroidApplication::context().object<jobject>());
 }
 
 void copyAssetDir(const QString& src, const QString& dst) {
@@ -131,7 +129,7 @@ QmlApplication::QmlApplication(
 
 #if defined(Q_OS_ANDROID)
     if (canWriteToExternalStorage()) {
-        const QString externalQmlDir = QStringLiteral("/storage/emulated/0/Mixxx/qml");
+        const QString externalQmlDir = QStringLiteral("/storage/emulated/0/NahualDeck/qml");
         copyAssetDir(QStringLiteral("assets:/qml"), externalQmlDir);
         m_mainFilePath = externalQmlDir + QStringLiteral("/main.qml");
     }

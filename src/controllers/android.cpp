@@ -39,7 +39,7 @@ const QJniObject& getIntent() {
                     "android/app/PendingIntent",
                     "FLAG_MUTABLE");
     QtJniTypes::String ACTION_USB_PERMISSION =
-            QJniObject::fromString("org.mixxx.permissions.USB_PERMISSION");
+            QJniObject::fromString("io.github.arturor19.nahualdeck.USB_PERMISSION");
     QtJniTypes::Intent intent = QJniObject("android/content/Intent",
             "(Ljava/lang/String;)V",
             ACTION_USB_PERMISSION.object<jstring>());

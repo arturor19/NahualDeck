@@ -5,8 +5,9 @@ import "../Theme"
 import Mixxx 1.0 as Mixxx
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 
-/// "View" button of the toolbar: Automatic / Classic / With FLX4 / Touch / With Traktor S2
+/// "View" button of the toolbar: Automatic / Console / Classic / With FLX4 / Touch / With Traktor S2
 /// MK2, remembered between sessions. `activeView` is what the main window has to show.
 ///
 /// Mixxx only looks for controllers when it starts, so a controller counts as usable only
@@ -14,12 +15,14 @@ import QtQuick.Controls
 Skin.Button {
     id: root
 
-    // 0 automatic, 1 classic, 2 with FLX4, 3 touch, 4 with S2 MK2
+    // 0 automatic, 1 classic, 2 with FLX4, 3 touch, 4 with S2 MK2, 5 console
+    // the console view needs a tablet or a laptop: on a phone it does not fit
+    readonly property bool tallScreen: Window.height >= 540
     readonly property int mode: proxies.item ? Math.round(proxies.item.value) : 0
     readonly property bool flx4Ready: flx4.ready
     readonly property bool s2Ready: s2.ready
     readonly property bool restartNeeded: flx4.restartNeeded || s2.restartNeeded
-    readonly property string activeView: mode === 1 ? "classic" : mode === 2 ? "flx4" : mode === 3 ? "touch" : mode === 4 ? "s2" : s2Ready ? "s2" : flx4Ready ? "flx4" : "touch"
+    readonly property string activeView: mode === 1 ? "classic" : mode === 2 ? "flx4" : mode === 3 ? "touch" : mode === 4 ? "s2" : mode === 5 ? "console" : s2Ready ? "s2" : flx4Ready ? "flx4" : tallScreen ? "console" : "touch"
 
     component Presence: QtObject {
         property bool presentNow: false
@@ -111,9 +114,10 @@ Skin.Button {
             Repeater {
                 model: [
                     {"value": 0, "label": Lang.t("Automatic (follows the controller)", "Automática (según el controlador)")},
+                    {"value": 5, "label": Lang.t("Console (tablet and laptop)", "Consola (tablet y laptop)")},
                     {"value": 1, "label": Lang.t("Classic", "Clásica")},
-                    {"value": 2, "label": Lang.t("Soft outline: with FLX4 / DDJ-400", "Contorno suave: con FLX4 / DDJ-400")},
-                    {"value": 4, "label": Lang.t("Soft outline: with Traktor S2 MK2", "Contorno suave: con Traktor S2 MK2")},
+                    {"value": 2, "label": Lang.t("Soft outline: compatible with FLX4 / DDJ-400", "Contorno suave: compatible con FLX4 / DDJ-400")},
+                    {"value": 4, "label": Lang.t("Soft outline: for Traktor S2 MK2 (experimental)", "Contorno suave: para Traktor S2 MK2 (en pruebas)")},
                     {"value": 3, "label": Lang.t("Soft outline: touch, no controller", "Contorno suave: táctil, sin controlador")}
                 ]
 
@@ -209,7 +213,7 @@ Skin.Button {
                 color: "#aab4bf"
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
-                text: root.s2Ready ? Lang.t("Traktor S2 MK2 connected", "Traktor S2 MK2 conectado") : root.flx4Ready ? Lang.t("Pioneer controller connected", "Controlador Pioneer conectado") : root.restartNeeded ? Lang.t("Controller found: close and reopen the app to use it", "Controlador detectado: cierra y abre la app para usarlo") : Lang.t("No controller", "Sin controlador")
+                text: root.s2Ready ? Lang.t("Controller connected (S2 MK2, experimental)", "Controlador conectado (S2 MK2, en pruebas)") : root.flx4Ready ? Lang.t("Compatible controller connected", "Controlador compatible conectado") : root.restartNeeded ? Lang.t("Controller found: close and reopen the app to use it", "Controlador detectado: cierra y abre la app para usarlo") : Lang.t("No controller", "Sin controlador")
                 width: parent.width
                 wrapMode: Text.WordWrap
             }

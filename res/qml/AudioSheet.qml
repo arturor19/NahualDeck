@@ -88,6 +88,16 @@ Popup {
         return name === otherName && channelsOf(name) < 4;
     }
 
+    // Picking the output the other role has swaps them.
+    function pickMain(name) {
+        const head = conflicts(name, headName) ? mainName : headName;
+        Mixxx.SoundManager.setSimpleRouting(name, head);
+    }
+    function pickHead(name) {
+        const main = conflicts(name, mainName) ? headName : mainName;
+        Mixxx.SoundManager.setSimpleRouting(main, name);
+    }
+
     onAboutToShow: refresh()
 
     Connections {
@@ -200,7 +210,8 @@ Popup {
                     required property var modelData
 
                     accent: role.accent
-                    disabled: root.conflicts(modelData.name, role.otherName)
+                    // the master cannot be left without an output
+                    disabled: role.allowNone && role.current === "" && root.conflicts(modelData.name, role.otherName)
                     kind: root.kindLabel(modelData.kind)
                     label: modelData.name
                     selected: role.current === modelData.name
@@ -409,7 +420,7 @@ Popup {
                 Layout.fillWidth: true
                 color: Theme.lightGray2
                 font.pixelSize: 12
-                text: root.autoRouting ? Lang.t("When you plug in a DDJ-FLX4, a USB sound card or headphones, Mixxx picks where the master and the cue are heard.", "Al conectar un DDJ-FLX4, una tarjeta USB o audífonos, Mixxx elige solo dónde suena el master y dónde el monitoreo.") : Lang.t("Pick below one output for the master and another for the headphones. Tap Automatic to let Mixxx decide again.", "Elige abajo una salida para el master y otra para los audífonos. Pulsa Automático para volver a que Mixxx decida.")
+                text: root.autoRouting ? Lang.t("When you plug in a compatible controller, a USB sound card or headphones, NahualDeck picks where the master and the cue are heard.", "Al conectar un controlador compatible, una tarjeta USB o audífonos, NahualDeck elige solo dónde suena el master y dónde el monitoreo.") : Lang.t("Pick below one output for the master and another for the headphones. Tap Automatic to let NahualDeck decide again.", "Elige abajo una salida para el master y otra para los audífonos. Pulsa Automático para volver a que NahualDeck decida.")
                 wrapMode: Text.WordWrap
             }
             Text {
@@ -425,7 +436,7 @@ Popup {
                 otherName: root.headName
                 title: Lang.t("🔊  Master (what the crowd hears)", "🔊  Master (lo que escucha el público)")
 
-                onPicked: name => Mixxx.SoundManager.setSimpleRouting(name, root.headName)
+                onPicked: name => root.pickMain(name)
             }
             RoleRow {
                 accent: "#3fd68f"
@@ -434,7 +445,7 @@ Popup {
                 otherName: root.mainName
                 title: Lang.t("🎧  Headphones (monitor / cue)", "🎧  Auriculares (monitoreo / cue)")
 
-                onPicked: name => Mixxx.SoundManager.setSimpleRouting(root.mainName, name)
+                onPicked: name => root.pickHead(name)
             }
 
             Rectangle {

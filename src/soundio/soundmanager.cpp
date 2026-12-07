@@ -722,7 +722,11 @@ void SoundManager::autoConfigureControllerAudio() {
                     continue;
                 }
             }
-            if (!pWired &&
+            // a USB headset also says "headset": it is not the 3.5 mm jack
+            const bool isUsb = std::any_of(usbNames.cbegin(), usbNames.cend(), [&](const QString& usb) {
+                return !usb.isEmpty() && name.startsWith(usb);
+            });
+            if (!pWired && !isUsb &&
                     (name.contains(QLatin1String("wired"), Qt::CaseInsensitive) ||
                             name.contains(QLatin1String("headset"), Qt::CaseInsensitive))) {
                 pWired = pDevice;
@@ -789,6 +793,13 @@ void SoundManager::autoConfigureControllerAudio() {
             // two MEDIA streams would both be sent to USB by Android's audio policy.
             routeTo(pUsb, pWired, 0);
             routing = "main -> USB audio device, monitor -> 3.5 mm jack (usage ALARM)";
+        } else if (pUsb) {
+            // Only a USB audio device: everything goes there. Android sends all media to it,
+            // so a stream left on the speaker is disconnected and reopened without end
+            // (clicks). With 4 channels it also takes the monitor.
+            const bool hasHeadphones = pUsb->getNumOutputChannels() >= 4;
+            routeTo(pUsb, hasHeadphones ? pUsb : SoundDevicePointer(), 2);
+            routing = "USB audio device";
         } else if (pWired) {
             routeTo(pWired, SoundDevicePointer(), 0);
             routing = "wired headphones for everything";
