@@ -163,6 +163,16 @@ class QmlLibraryProxy : public QObject {
                 &QmlLibraryProxy::sources_clear};
     }
 
+    // For the NahualDeck "music folders" window, which has its own folder browser
+    // (Android's system picker returns content:// addresses the library cannot scan).
+    Q_INVOKABLE QString storageRoot() const;
+    Q_INVOKABLE QStringList musicFolders() const;
+    Q_INVOKABLE QStringList subFolders(const QString& path) const;
+    Q_INVOKABLE int audioFileCount(const QString& path) const;
+    Q_INVOKABLE QUrl folderUrl(const QString& path) const {
+        return QUrl::fromLocalFile(path);
+    }
+
     Q_INVOKABLE mixxx::qml::QmlLibraryProxy::AddResult addSource(const QUrl& newPath);
     Q_INVOKABLE mixxx::qml::QmlLibraryProxy::RemoveResult removeSource(
             const QUrl& oldPath,

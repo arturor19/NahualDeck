@@ -83,6 +83,9 @@ struct JackUsbRole {
     bool isJack = false;
     bool isUsb = false;
     bool bothPresent = false;
+    // the phone speaker while a jack or USB output is plugged in: as MEDIA Android would
+    // move the stream there, disconnecting it over and over
+    bool isSpeakerBesideExternal = false;
 };
 
 JackUsbRole classifyJackUsbOutput(const QString& name) {
@@ -100,6 +103,7 @@ JackUsbRole classifyJackUsbOutput(const QString& name) {
     }
     bool hasJack = false;
     bool hasUsb = false;
+    bool isSpeaker = false;
     const QStringList lines = outputs.toString().split('\n', Qt::SkipEmptyParts);
     for (const QString& line : lines) {
         const QStringList f = line.split('|'); // id|type|productName|address
@@ -111,12 +115,16 @@ JackUsbRole classifyJackUsbOutput(const QString& name) {
             hasUsb = true;
             role.isUsb = role.isUsb || matches;
         } else if (f[1] == QLatin1String("wired_headphones") ||
-                f[1] == QLatin1String("wired_headset")) {
+                f[1] == QLatin1String("wired_headset") ||
+                f[1] == QLatin1String("line_analog")) {
             hasJack = true;
             role.isJack = role.isJack || matches;
+        } else if (f[1] == QLatin1String("speaker")) {
+            isSpeaker = matches && name.endsWith(QLatin1String(": Speaker"));
         }
     }
     role.bothPresent = hasJack && hasUsb;
+    role.isSpeakerBesideExternal = isSpeaker && (hasJack || hasUsb);
     return role;
 }
 } // namespace
@@ -347,7 +355,13 @@ SoundDeviceStatus SoundDevicePortAudio::open(bool isClkRefDevice, int syncBuffer
         const JackUsbRole role = classifyJackUsbOutput(
                 QString::fromLocal8Bit(m_deviceInfo->name));
         const bool jackBesideUsb = role.isJack && role.bothPresent;
-        const bool usbBesideJack = role.isUsb && role.bothPresent;
+        // the USB output has no fast path: it must leave it to the jack or the speaker
+        const auto outputs = m_pSoundManager->getConfig().getOutputs();
+        const bool speakerInUse = std::any_of(
+                outputs.keyBegin(), outputs.keyEnd(), [](const SoundDeviceId& id) {
+                    return id.name.endsWith(QLatin1String(": Speaker"));
+                });
+        const bool usbBesideJack = role.isUsb && (role.bothPresent || speakerInUse);
         if (jackBesideUsb) {
             qInfo() << "Android audio: jack output opened with usage ALARM so it"
                     << "can play at the same time as the USB output";
@@ -357,7 +371,8 @@ SoundDeviceStatus SoundDevicePortAudio::open(bool isClkRefDevice, int syncBuffer
                     << "jack owns the FAST output)";
         }
         obeoStreamInfo.androidOutputUsage =
-                jackBesideUsb ? PaOboe_Usage::Alarm : PaOboe_Usage::Media;
+                jackBesideUsb || role.isSpeakerBesideExternal ? PaOboe_Usage::Alarm
+                                                              : PaOboe_Usage::Media;
         obeoStreamInfo.androidInputPreset = PaOboe_InputPreset::Generic;
         const bool lowLatency = !bluetooth && !usbBesideJack;
         obeoStreamInfo.performanceMode = lowLatency ? PaOboe_PerformanceMode::LowLatency

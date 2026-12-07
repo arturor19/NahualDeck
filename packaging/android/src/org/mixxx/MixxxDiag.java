@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Writes a short audio/MIDI report to /sdcard/Mixxx/audio_diag.txt a few times after
+ * Writes a short audio/MIDI report to /sdcard/NahualDeck/audio_diag.txt a few times after
  * start. It lets the routing be checked afterwards even when the phone cannot be
  * attached to the computer (a USB audio device uses the same port).
  */
@@ -64,7 +64,7 @@ public class MixxxDiag {
                     }
                 }
             }
-            File dir = new File(Environment.getExternalStorageDirectory(), "Mixxx");
+            File dir = new File(Environment.getExternalStorageDirectory(), "NahualDeck");
             dir.mkdirs();
             FileWriter w = new FileWriter(new File(dir, "audio_diag.txt"), false);
             w.write("disconnect_events=" + disconnects + "\n");

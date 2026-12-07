@@ -1,7 +1,7 @@
 import "." as Skin
 import Mixxx 1.0 as Mixxx
 import Mixxx.Controls 1.0 as MixxxControls
-import QtQuick 2.12
+import QtQuick
 import "Theme"
 
 Item {
@@ -364,32 +364,57 @@ Item {
         }
     }
 
-    // Touch: two fingers dragged sideways nudge the speed like the outer edge of a
-    // jog wheel (pitch bend); lifting them returns to the normal speed.
-    DragHandler {
-        id: jogDrag
+    // Touch with two fingers, decided by what they do first and kept until they are lifted:
+    // spread apart or brought together they zoom the waveform in or out; dragged sideways
+    // they nudge the speed like the outer edge of a jog wheel (pitch bend), and lifting
+    // them returns to the normal speed.
+    PinchHandler {
+        id: twoFingers
 
+        // 0 not decided yet, 1 zoom, 2 pitch bend
+        property int gesture: 0
         property real startX: 0
+        property real startZoom: 1
+        property real startScale: 1
+
+        function update() {
+            if (!active)
+                return;
+            const spread = activeScale / startScale;
+            const moved = centroid.position.x - startX;
+            if (gesture === 0) {
+                if (root.fixedZoom <= 0 && Math.abs(spread - 1) > 0.08)
+                    gesture = 1;
+                else if (Math.abs(moved) > 20)
+                    gesture = 2;
+            }
+            if (gesture === 1) {
+                // apart: closer (a smaller zoom value). The engine refuses values
+                // outside its range, so they are kept inside it.
+                zoomControl.value = Math.max(0.25, Math.min(10, startZoom / spread));
+            } else if (gesture === 2) {
+                // dragging by a full width = the full bend range, as with the right mouse button
+                wheelControl.parameter = Math.max(Math.min(0.5 + moved / root.width, 1), 0);
+            }
+        }
 
         acceptedDevices: PointerDevice.TouchScreen
-        dragThreshold: 6
         maximumPointCount: 2
         minimumPointCount: 2
+        rotationAxis.enabled: false
         target: null
 
         onActiveChanged: {
             wheelControl.parameter = 0.5;
+            gesture = 0;
             if (active) {
                 waveMouse.abortGesture();
                 startX = centroid.position.x;
+                startZoom = zoomControl.value;
+                startScale = activeScale;
             }
         }
-        onCentroidChanged: {
-            if (!active)
-                return;
-            // dragging by a full width = the full bend range, as with the right mouse button
-            const v = 0.5 + ((centroid.position.x - startX) / root.width);
-            wheelControl.parameter = Math.max(Math.min(v, 1), 0);
-        }
+        onActiveScaleChanged: update()
+        onCentroidChanged: update()
     }
 }

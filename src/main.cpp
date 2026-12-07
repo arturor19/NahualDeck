@@ -35,6 +35,7 @@
 #include "util/console.h"
 #include "util/logging.h"
 #include "util/sandbox.h"
+#include "util/uiswitch.h"
 #include "util/versionstore.h"
 
 namespace {
@@ -318,6 +319,9 @@ int main(int argc, char * argv[]) {
     QObject::connect(&app, &MixxxApplication::lastWindowClosed, &app, &MixxxApplication::quit);
 
     int exitCode = runMixxx(&app, args);
+
+    // the desktop/touch button: everything is saved and closed by now
+    mixxx::uiswitch::relaunchIfRequested();
 
     qDebug() << "Mixxx shutdown complete with code" << exitCode;
 

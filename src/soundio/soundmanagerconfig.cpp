@@ -48,6 +48,19 @@ const QString xmlElementInput = "input";
 const QRegularExpression kLegacyFormatRegex("((\\d*), )(.*) \\((plug)?(hw:(\\d)+(,(\\d)+))?\\)");
 } // namespace
 
+#ifdef Q_OS_ANDROID
+namespace {
+QString androidApi(const QList<QString>& apis) {
+    for (const QString& api : apis) {
+        if (api.contains(QLatin1String("Oboe"))) {
+            return api;
+        }
+    }
+    return QString();
+}
+} // namespace
+#endif
+
 SoundManagerConfig::SoundManagerConfig(SoundManager* pSoundManager)
         : m_api(kAPINone),
           m_sampleRate(kFallbackSampleRate),
@@ -319,6 +332,13 @@ bool SoundManagerConfig::checkAPI() {
     VERIFY_OR_DEBUG_ASSERT(m_pSoundManager != nullptr) {
         return false;
     }
+#ifdef Q_OS_ANDROID
+    // also repairs installations that saved ALSA and were left without sound
+    const QString oboe = androidApi(m_pSoundManager->getHostAPIList());
+    if (!oboe.isEmpty()) {
+        return m_api == oboe;
+    }
+#endif
     if (!m_pSoundManager->getHostAPIList().contains(m_api) && m_api != kAPINone) {
         return false;
     }
@@ -525,12 +545,10 @@ void SoundManagerConfig::loadDefaults(SoundManager* soundManager, unsigned int f
         QList<QString> apiList = soundManager->getHostAPIList();
         if (!apiList.isEmpty()) {
 #ifdef Q_OS_ANDROID
-            // Android has no ALSA/JACK: use Oboe (the only host API there).
-            if (apiList.contains(QStringLiteral("Oboe"))) {
-                m_api = QStringLiteral("Oboe");
-            } else {
-                m_api = apiList.first();
-            }
+            // PortAudio calls it "Android Oboe". It also lists ALSA, first and with
+            // no devices at all, so the name has to be searched for.
+            const QString oboe = androidApi(apiList);
+            m_api = oboe.isEmpty() ? apiList.first() : oboe;
 #elif defined(__LINUX__)
             // Check if PipeWire checkbox selected
             if (m_pSoundManager->isPipewireSelected()) {

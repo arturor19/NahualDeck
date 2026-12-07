@@ -1,5 +1,11 @@
 #include "mixxxmainwindow.h"
 
+#include "util/uiswitch.h"
+
+#include "control/controlpushbutton.h"
+
+#include "control/controlobject.h"
+
 #include "control/controlproxy.h"
 #include "mixer/beateditor.h"
 #include "mixer/playerinfo.h"
@@ -123,6 +129,32 @@ MixxxMainWindow::MixxxMainWindow(std::shared_ptr<mixxx::CoreServices> pCoreServi
     initializeWindow();
 
     // Show launch image immediately so the user knows Mixxx is starting
+    // before the skin is loaded: it asks whether the button has to be shown
+    m_pTouchViewAvailable = std::make_unique<ControlObject>(
+            ConfigKey("[NdUi]", "touch_view_available"));
+#ifdef MIXXX_USE_QML
+    m_pTouchViewAvailable->set(1.0);
+#endif
+    m_pTouchView = std::make_unique<ControlPushButton>(ConfigKey("[NdUi]", "touch_view"));
+    connect(m_pTouchView.get(),
+            &ControlObject::valueChanged,
+            this,
+            [this](double value) {
+                if (value <= 0 || m_pTouchViewAvailable->get() <= 0) {
+                    return;
+                }
+                // queued: the window must not close inside the press of its own button
+                QMetaObject::invokeMethod(
+                        this,
+                        [this]() {
+                            mixxx::uiswitch::request(true);
+                            if (!close()) {
+                                mixxx::uiswitch::cancel();
+                            }
+                        },
+                        Qt::QueuedConnection);
+            });
+
     m_pSkinLoader = std::make_unique<mixxx::skin::SkinLoader>(m_pCoreServices->getSettings());
     m_pLaunchImage = m_pSkinLoader->loadLaunchImage(this);
     m_pCentralWidget = (QWidget*)m_pLaunchImage;

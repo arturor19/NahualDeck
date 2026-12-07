@@ -1,6 +1,7 @@
 #include "qml/qmllibraryproxy.h"
 
 #include <QAbstractItemModel>
+#include <QDir>
 #include <QLocale>
 #include <QQmlEngine>
 #include <QSqlDatabase>
@@ -22,6 +23,7 @@
 #include "qml/qmlconfigproxy.h"
 #include "qml/qmllibrarytracklistmodel.h"
 #include "qmltrackproxy.h"
+#include "sources/soundsourceproxy.h"
 #include "track/cue.h"
 #include "track/track.h"
 #include "util/assert.h"
@@ -352,6 +354,37 @@ void QmlLibraryProxy::exportLibrary() {
     }
     emit s_pLibrary->exportLibrary();
 #endif
+}
+
+QString QmlLibraryProxy::storageRoot() const {
+#ifdef Q_OS_ANDROID
+    return QStringLiteral("/storage/emulated/0");
+#else
+    return QDir::homePath();
+#endif
+}
+
+QStringList QmlLibraryProxy::musicFolders() const {
+    VERIFY_OR_DEBUG_ASSERT(s_pLibrary) {
+        return {};
+    }
+    return s_pLibrary->trackCollectionManager()->internalCollection()->getRootDirStrings();
+}
+
+QStringList QmlLibraryProxy::subFolders(const QString& path) const {
+    return QDir(path).entryList(
+            QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase);
+}
+
+int QmlLibraryProxy::audioFileCount(const QString& path) const {
+    int count = 0;
+    const QStringList files = QDir(path).entryList(QDir::Files);
+    for (const QString& file : files) {
+        if (SoundSourceProxy::isFileNameSupported(file)) {
+            count++;
+        }
+    }
+    return count;
 }
 
 void QmlLibraryProxy::rescanLibrary() {

@@ -10,7 +10,7 @@ import android.util.Log;
 
 public class UsbPermission {
     private static final String ACTION_USB_PERMISSION =
-        "org.mixxx.permissions.USB_PERMISSION";
+        "io.github.arturor19.nahualdeck.USB_PERMISSION";
     private static final String TAG = "MixxxUsbPermission";
     private static native void usbDeviceAccessResult(Object device, boolean granted);
     /** True if a USB device with these ids is plugged in right now (needs no permission). */

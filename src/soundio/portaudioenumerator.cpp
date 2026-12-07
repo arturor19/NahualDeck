@@ -82,9 +82,12 @@ void PortAudioEnumerator::initialize() {
             case 2: // AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 return tr("Speaker");
             case 4: // AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                return tr("Wired headphones");
+                return QStringLiteral("Wired headphones");
             case 3: // AudioDeviceInfo.TYPE_WIRED_HEADSET
-                return tr("Wired headset");
+                return QStringLiteral("Wired headset");
+            case 5: // AudioDeviceInfo.TYPE_LINE_ANALOG
+                // the 3.5 mm jack with a cable to a speaker, or headphones without a mic
+                return QStringLiteral("Wired line");
             case 9: // AudioDeviceInfo.TYPE_HDMI
                 return tr("HDMI");
             case 10: // AudioDeviceInfo.TYPE_HDMI_ARC

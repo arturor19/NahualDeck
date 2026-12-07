@@ -26,6 +26,9 @@ MixxxControls.Knob {
     value: control.parameter
     width: 44
 
+    // bigger letter for bigger knobs
+    property real fontScale: 1
+
     background: Rectangle {
         anchors.fill: parent
         border.color: root.accent
@@ -40,7 +43,7 @@ MixxxControls.Knob {
             color: "#f2f5f7"
             font.bold: true
             font.family: Theme.fontFamily
-            font.pixelSize: root.letter.length > 2 ? 9 : 11
+            font.pixelSize: Math.round((root.letter.length > 2 ? 9 : 11) * root.fontScale)
             text: root.letter
         }
     }

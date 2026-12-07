@@ -16,6 +16,13 @@ Rectangle {
     readonly property color accent1: NdTheme.accent1
     readonly property color accent2: NdTheme.accent2
     readonly property color brand: NdTheme.brand
+    // A tablet or a laptop is much taller than a phone: the decks keep a height that suits
+    // the fingers and the rest goes to the waveforms, instead of stretching every pad.
+    readonly property bool tall: height >= 500
+    // the mixer gets wider with the screen: 0 phone, 1 tablet, 2 wide screen (laptop)
+    readonly property int mixerSize: !tall ? 0 : width < 1200 ? 1 : 2
+    // on a tablet the decks are narrow: lower ones keep the pads close to square
+    readonly property real deckHeight: mixerSize === 1 ? Math.min(320, Math.round(height * 0.52)) : Math.min(400, Math.round(height * 0.62))
 
     color: "#0b0d10"
 
@@ -46,7 +53,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.maximumHeight: Layout.preferredHeight
-            Layout.preferredHeight: root.touchLayout ? 80 : 108
+            Layout.preferredHeight: root.tall ? root.height - root.deckHeight - 8 : root.touchLayout ? 80 : 108
 
             Column {
                 anchors.fill: parent
@@ -102,8 +109,9 @@ Rectangle {
             NMixer {
                 Layout.fillHeight: true
                 // option of the View menu: more room between knobs and volume faders
-                Layout.maximumWidth: wideControl.value > 0 ? 224 : 158
-                Layout.preferredWidth: wideControl.value > 0 ? 224 : 158
+                Layout.maximumWidth: Layout.preferredWidth
+                Layout.preferredWidth: (wideControl.value > 0 ? 224 : 158) + [0, 42, 90][root.mixerSize]
+                size: root.mixerSize
                 bigEq: bigEqControl.value > 0
                 accent1: root.accent1
                 accent2: root.accent2

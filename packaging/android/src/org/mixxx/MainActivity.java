@@ -25,4 +25,11 @@ public class MainActivity extends QtActivityBase {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars());
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // terms of use and permissions that are still missing
+        MixxxPermissions.step(this);
+    }
 }

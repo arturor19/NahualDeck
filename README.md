@@ -4,13 +4,17 @@
 
 **NahualDeck es una app para mezclar música en Android, basada en [Mixxx](https://mixxx.org).**
 Tiene pantallas pensadas para el teléfono, en inglés o en español, para mezclar tocando la
-pantalla o con una controladora Pioneer DDJ-FLX4.
+pantalla o con una controladora. Es compatible con la Pioneer DDJ-FLX4.
 
 **No es una versión oficial de Mixxx** y no tiene relación con su equipo. Si algo falla,
 repórtalo [aquí](https://github.com/arturor19/NahualDeck/issues), no al proyecto Mixxx.
 
 *NahualDeck is an experimental Android DJ app based on Mixxx, with touch screens designed for
 phones (English and Spanish). It is not an official Mixxx build.*
+
+Los nombres Pioneer DJ, DDJ-FLX4, Traktor y Kontrol son marcas de sus dueños y se
+mencionan solo para indicar compatibilidad. NahualDeck no está afiliado a esas empresas ni
+cuenta con su respaldo.
 
 ## Estado: versión de prueba
 
@@ -24,7 +28,7 @@ Se ha probado en **un solo teléfono**, un POCO X5 Pro con Android 14.
 
 | Función | Detalle |
 |---|---|
-| **Vistas de mezcla** | Táctil (con mezclador) y para usar con la FLX4. Cargar canciones con buscador, filtro por BPM y sugerencias |
+| **Vistas de mezcla** | Táctil (con mezclador) y una compatible con la FLX4. Cargar canciones con buscador, filtro por BPM y sugerencias |
 | **Mezclador táctil** | GAIN, ecualizador, perilla FX, faders, crossfader, medidores de nivel antes del fader y aviso de saturación |
 | **PAD FX 1 y 2** | 16 pads por deck: rolls y efectos mientras se mantienen. Se puede elegir qué hace cada uno |
 | **Sampler** | 8 samples compartidos por los dos decks, que se guardan en la app |

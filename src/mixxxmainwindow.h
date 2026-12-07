@@ -13,6 +13,8 @@
 class ControlObject;
 class DlgDeveloperTools;
 class DlgPreferences;
+class ControlObject;
+class ControlPushButton;
 class DlgKeywheel;
 class GuiTick;
 class LaunchImage;
@@ -131,6 +133,10 @@ class MixxxMainWindow : public QMainWindow {
     QDialog::DialogCode noOutputDlg(bool* continueClicked);
 
     std::shared_ptr<mixxx::CoreServices> m_pCoreServices;
+
+    // button of the toolbar that restarts with the touch interface
+    std::unique_ptr<ControlObject> m_pTouchViewAvailable;
+    std::unique_ptr<ControlPushButton> m_pTouchView;
 
     QWidget* m_pCentralWidget;
     LaunchImage* m_pLaunchImage;

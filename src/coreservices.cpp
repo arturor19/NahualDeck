@@ -563,7 +563,7 @@ void CoreServices::initialize() {
             },
 #ifdef Q_OS_ANDROID
             // where it can be copied from the phone
-            QStringLiteral("/storage/emulated/0/Mixxx/nahual_verified_grids.json"));
+            QStringLiteral("/storage/emulated/0/NahualDeck/nahual_verified_grids.json"));
 #else
             QDir(pConfig->getSettingsPath())
                     .filePath(QStringLiteral("nahual_verified_grids.json")));
@@ -637,38 +637,8 @@ void CoreServices::initialize() {
             dir.mkpath(".");
         }
 #elif defined(Q_OS_ANDROID)
-        // if(QOperatingSystemVersion::current() <
-        // QOperatingSystemVersion(QOperatingSystemVersion::Android, 11)) {
-        //     qDebug() << "it is less then Android 11 - ALL FILES permission
-        //     isn't possible!";
-        // }
+        // The file access permission is requested by MainActivity (MixxxPermissions).
         QString fd;
-        jboolean value = QJniObject::callStaticMethod<jboolean>(
-                "android/os/Environment", "isExternalStorageManager");
-        if (value == false) {
-            qDebug() << "requesting ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION";
-            QJniObject ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION =
-                    QJniObject::getStaticObjectField(
-                            "android/provider/Settings",
-                            "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
-                            "Ljava/lang/String;");
-            QJniObject intent("android/content/Intent",
-                    "(Ljava/lang/String;)V",
-                    ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION.object());
-            QJniObject jniPath = QJniObject::fromString(
-                    QStringLiteral("package:%1").arg(ANDROID_PACKAGE_NAME));
-            QJniObject jniUri =
-                    QJniObject::callStaticObjectMethod("android/net/Uri",
-                            "parse",
-                            "(Ljava/lang/String;)Landroid/net/Uri;",
-                            jniPath.object<jstring>());
-            QJniObject jniResult = intent.callObjectMethod("setData",
-                    "(Landroid/net/Uri;)Landroid/content/Intent;",
-                    jniUri.object<jobject>());
-            QtAndroidPrivate::startActivity(intent, 0);
-        } else {
-            qDebug() << "Got ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION";
-        }
         fd = "/storage/emulated/0/Music/";
         QDir dir = fd;
         if (!dir.exists()) {
@@ -765,6 +735,14 @@ void CoreServices::initialize() {
             this,
             &CoreServices::libraryScanSummary,
             Qt::UniqueConnection);
+#ifdef Q_OS_ANDROID
+    // the previous start had no access to the music files
+    rescan = QJniObject::callStaticMethod<jboolean>("org/mixxx/MixxxPermissions",
+                     "consumeRescanPending",
+                     "(Landroid/content/Context;)Z",
+                     QNativeInterface::QAndroidApplication::context().object<jobject>()) ||
+            rescan;
+#endif
     // Scan the library directory. Do this after the skinloader has
     // loaded a skin, see issue #6625
     if (rescan || musicDirAdded || m_pSettingsManager->shouldRescanLibrary()) {
