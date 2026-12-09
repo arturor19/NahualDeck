@@ -89,6 +89,12 @@ Rectangle {
         key: "sync_enabled"
     }
     Mixxx.ControlProxy {
+        id: quantizeControl
+
+        group: root.group
+        key: "quantize"
+    }
+    Mixxx.ControlProxy {
         id: leaderControl
 
         group: root.group
@@ -346,6 +352,19 @@ Rectangle {
                             root.armed = false;
                             root.shifted = !root.shifted;
                         }
+                    }
+                    // quantize: cues, loops and jumps land on the beat
+                    NButton {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 0.7
+                        accent: root.accent
+                        fontSize: 12
+                        objectName: "quantize" + root.deckNumber
+                        solid: quantizeControl.value > 0
+                        text: "Q"
+
+                        onTapped: quantizeControl.value = quantizeControl.value > 0 ? 0 : 1
                     }
                 }
             }
