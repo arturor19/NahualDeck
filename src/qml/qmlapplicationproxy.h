@@ -20,6 +20,8 @@ class QmlApplicationProxy : public QObject {
     Q_PROPERTY(bool keyboardShortcutsEnabled READ keyboardShortcutsEnabled WRITE
                     setKeyboardShortcutsEnabled NOTIFY keyboardShortcutsEnabledChanged)
     Q_PROPERTY(bool developerMode READ developerMode CONSTANT)
+    Q_PROPERTY(bool developerOnStart READ developerOnStart WRITE setDeveloperOnStart NOTIFY
+                    developerOnStartChanged)
     Q_PROPERTY(bool experimentStatsEnabled READ experimentStatsEnabled NOTIFY statsModeChanged)
     Q_PROPERTY(bool baseStatsEnabled READ baseStatsEnabled NOTIFY statsModeChanged)
     Q_PROPERTY(bool debuggerEnabled READ debuggerEnabled WRITE setDebuggerEnabled NOTIFY
@@ -44,6 +46,8 @@ class QmlApplicationProxy : public QObject {
     bool keyboardShortcutsEnabled() const;
     void setKeyboardShortcutsEnabled(bool enabled);
     bool developerMode() const;
+    bool developerOnStart() const;
+    void setDeveloperOnStart(bool enabled);
     bool experimentStatsEnabled() const;
     bool baseStatsEnabled() const;
     bool debuggerEnabled() const;
@@ -93,6 +97,7 @@ class QmlApplicationProxy : public QObject {
     }
 
   signals:
+    void developerOnStartChanged();
     void applicationMenuRequested();
     void keyboardShortcutsEnabledChanged();
     void menuShortcutsChanged();

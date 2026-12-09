@@ -363,7 +363,8 @@ QmlApplication::QmlApplication(
 
 #if defined(Q_OS_ANDROID)
     APerformanceHintManager* manager = APerformanceHint_getManager();
-    VERIFY_OR_DEBUG_ASSERT(manager) {
+    if (!manager) {
+        // before Android 13
         return;
     }
     int32_t thread32 = gettid();
@@ -413,7 +414,7 @@ void QmlApplication::slotFrameSwapped() {
     }
 #endif
 #if defined(Q_OS_ANDROID)
-    VERIFY_OR_DEBUG_ASSERT(m_perfSession) {
+    if (!m_perfSession) {
         return;
     }
     auto lastFrameDurationNs = m_frameTimer.elapsed().toIntegerNanos();

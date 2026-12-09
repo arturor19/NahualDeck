@@ -84,7 +84,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             style: Text.Outline
             styleColor: "#101318"
-            text: trackKey.loaded && trackKey.track ? (trackKey.track.title || Lang.t("Untitled", "Sin título")) + "   " + trackKey.remaining() + (trackKey.track.keyText ? " · " + trackKey.track.keyText : "") : Lang.t("Load a song  +", "Cargar canción  +")
+            text: trackKey.loaded && trackKey.track ? (trackKey.track.title || Lang.t("Untitled", "Sin título")) + "   " + trackKey.remaining() : Lang.t("Load a song  +", "Cargar canción  +")
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignVCenter
         }
@@ -181,6 +181,15 @@ Rectangle {
                 accent: root.accent1
                 group: "[Channel1]"
             }
+            NKeyBadge {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 52
+                accent: root.accent1
+                group: "[Channel1]"
+                objectName: "keyBadge1"
+
+                onTapped: deck1.keyPanelOpen = !deck1.keyPanelOpen
+            }
             GridKey {
                 accent: root.accent1
                 group: "[Channel1]"
@@ -209,6 +218,15 @@ Rectangle {
                 accent: root.accent2
                 group: "[Channel2]"
             }
+            NKeyBadge {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 52
+                accent: root.accent2
+                group: "[Channel2]"
+                objectName: "keyBadge2"
+
+                onTapped: deck2.keyPanelOpen = !deck2.keyPanelOpen
+            }
             TrackKey {
                 accent: root.accent2
                 group: "[Channel2]"
@@ -235,6 +253,8 @@ Rectangle {
             spacing: 4
 
             NConsoleDeck {
+                id: deck1
+
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -359,6 +379,8 @@ Rectangle {
                 }
             }
             NConsoleDeck {
+                id: deck2
+
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1

@@ -5,6 +5,8 @@
 #ifdef Q_OS_ANDROID
 #include <sys/resource.h>
 #include <unistd.h>
+
+#include <QElapsedTimer>
 #endif
 
 #include "analyzer/analyzerbeats.h"
@@ -14,6 +16,7 @@
 #include "analyzer/analyzersilence.h"
 #include "analyzer/analyzerwaveform.h"
 #include "analyzer/constants.h"
+#include "control/controlobject.h"
 #include "library/dao/analysisdao.h"
 #include "moc_analyzerthread.cpp"
 #include "sources/audiosourcestereoproxy.h"
@@ -37,7 +40,24 @@ mixxx::Logger kLogger("AnalyzerThread");
 // Maximum frequency of progress updates while busy. A value of 60 ms
 // results in ~17 progress updates per second which is sufficient for
 // continuous feedback.
+#ifdef Q_OS_ANDROID
+// On a phone every update redraws the waveform, which competes with the audio.
+const mixxx::Duration kBusyProgressInhibitDuration = mixxx::Duration::fromMillis(300);
+
+// While a deck plays, the analysis works for a slice and then rests as long as it
+// worked: half of one core for each analysis thread.
+constexpr qint64 kThrottleSliceNanos = 12'000'000;
+constexpr double kThrottleRestPerWork = 1.0;
+
+bool anyDeckPlaying() {
+    return ControlObject::get(ConfigKey(QStringLiteral("[Channel1]"),
+                   QStringLiteral("play"))) > 0 ||
+            ControlObject::get(ConfigKey(QStringLiteral("[Channel2]"),
+                    QStringLiteral("play"))) > 0;
+}
+#else
 const mixxx::Duration kBusyProgressInhibitDuration = mixxx::Duration::fromMillis(60);
+#endif
 
 void deleteAnalyzerThread(AnalyzerThread* plainPtr) {
     if (plainPtr) {
@@ -246,7 +266,21 @@ AnalyzerThread::AnalysisResult AnalyzerThread::analyzeAudioSource(
     emitBusyProgress(kAnalyzerProgressNone);
 
     mixxx::IndexRange remainingFrameRange = audioSource->frameIndexRange();
+#ifdef Q_OS_ANDROID
+    QElapsedTimer slice;
+    slice.start();
+#endif
     while (!remainingFrameRange.empty()) {
+#ifdef Q_OS_ANDROID
+        const qint64 worked = slice.nsecsElapsed();
+        if (worked >= kThrottleSliceNanos) {
+            if (anyDeckPlaying()) {
+                QThread::usleep(static_cast<unsigned long>(
+                        worked * kThrottleRestPerWork / 1000));
+            }
+            slice.restart();
+        }
+#endif
         sleepWhileSuspended();
         if (isStopping()) {
             return AnalysisResult::Cancelled;

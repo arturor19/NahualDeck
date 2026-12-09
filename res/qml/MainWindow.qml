@@ -802,6 +802,7 @@ Item {
     Nahual.NThemeStore {
     }
     Nahual.NSettingsSheet {
+        onAudioRequested: audioSheet.open()
         onAdvancedRequested: {
             if (!settingsPopup.opened)
                 settingsPopup.open();

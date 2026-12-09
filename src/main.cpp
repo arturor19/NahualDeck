@@ -242,6 +242,7 @@ int main(int argc, char * argv[]) {
     if (!args.parse(argc, argv)) {
         return kParseCmdlineArgsErrorExitCode;
     }
+    args.applyDeveloperFlag();
 
     // Set a unique thread object name
     //

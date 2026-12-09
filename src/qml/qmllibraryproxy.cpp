@@ -4,6 +4,8 @@
 #include <QLocale>
 #include <QQmlEngine>
 #include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QThread>
 #include <QStringList>
 #include <cmath>
 
@@ -196,6 +198,82 @@ QmlLibraryProxy::QmlLibraryProxy(QObject* parent)
 }
 
 QmlLibraryProxy::~QmlLibraryProxy() = default;
+
+QList<TrackId> QmlLibraryProxy::idsToPrepare() const {
+    QList<TrackId> ids;
+    VERIFY_OR_DEBUG_ASSERT(m_pTrackCollectionManager) {
+        return ids;
+    }
+    QSqlQuery query(m_pTrackCollectionManager->internalCollection()->database());
+    query.prepare(QStringLiteral(
+            "SELECT library.id FROM library "
+            "INNER JOIN track_locations ON library.location = track_locations.id "
+            "WHERE library.mixxx_deleted = 0 AND track_locations.fs_deleted = 0 "
+            "AND (library.bpm IS NULL OR library.bpm <= 0 OR library.id NOT IN "
+            "(SELECT track_id FROM track_analysis WHERE type = :type))"));
+    query.bindValue(QStringLiteral(":type"), static_cast<int>(AnalysisDao::TYPE_WAVEFORM));
+    if (!query.exec()) {
+        return ids;
+    }
+    while (query.next()) {
+        ids.append(TrackId(query.value(0)));
+    }
+    return ids;
+}
+
+int QmlLibraryProxy::tracksToPrepare() const {
+    return static_cast<int>(idsToPrepare().size());
+}
+
+void QmlLibraryProxy::prepareAll() {
+    if (m_pPreparation || !s_pLibrary) {
+        return;
+    }
+    QList<AnalyzerScheduledTrack> tracks;
+    const QList<TrackId> ids = idsToPrepare();
+    for (const TrackId& id : ids) {
+        tracks.append(AnalyzerScheduledTrack(id));
+    }
+    if (tracks.isEmpty()) {
+        return;
+    }
+#ifdef Q_OS_ANDROID
+    // not too fast and not too slow: the phone has to stay usable
+    const int numThreads = 2;
+#else
+    const int numThreads = qMax(1, QThread::idealThreadCount() / 2);
+#endif
+    m_pPreparation = s_pLibrary->createTrackAnalysisScheduler(numThreads,
+            static_cast<AnalyzerModeFlags>(AnalyzerModeFlags::WithBeats |
+                    AnalyzerModeFlags::WithWaveform |
+                    AnalyzerModeFlags::LowPriority));
+    connect(m_pPreparation.get(),
+            &TrackAnalysisScheduler::progress,
+            this,
+            [this](AnalyzerProgress, int currentTrackNumber, int totalTracksCount) {
+                m_preparingNumber = currentTrackNumber;
+                m_preparingTotal = totalTracksCount;
+                emit preparationChanged();
+            });
+    connect(m_pPreparation.get(),
+            &TrackAnalysisScheduler::finished,
+            this,
+            &QmlLibraryProxy::stopPreparing);
+    m_preparingNumber = 0;
+    m_preparingTotal = static_cast<int>(tracks.size());
+    m_pPreparation->scheduleTracks(tracks);
+    m_pPreparation->resume();
+    emit preparationChanged();
+}
+
+void QmlLibraryProxy::stopPreparing() {
+    if (!m_pPreparation) {
+        return;
+    }
+    m_pPreparation->stop();
+    m_pPreparation.reset();
+    emit preparationChanged();
+}
 
 void QmlLibraryProxy::refreshWaveformCacheDiskUsage() {
     VERIFY_OR_DEBUG_ASSERT(s_pLibrary && QmlConfigProxy::get()) {

@@ -30,6 +30,21 @@ Rectangle {
     property bool armed: false
     // hot cue pad waiting for the length of its loop, 0 for none
     property int loopSavePad: 0
+    // the key panel (SHIFT + KEY, or the key in the top bar)
+    property bool keyPanelOpen: false
+
+    Loader {
+        active: root.keyPanelOpen
+        anchors.fill: parent
+        sourceComponent: NKeyPanel {
+            accent: root.accent
+            deckNumber: root.deckNumber
+            group: root.group
+
+            onClosed: root.keyPanelOpen = false
+        }
+        z: 21
+    }
 
     function cancelPending() {
         armed = false;
@@ -297,7 +312,7 @@ Rectangle {
                     Layout.preferredWidth: 2
                     spacing: 6
 
-                    // with SHIFT: key lock
+                    // with SHIFT: the key panel
                     NButton {
                         Layout.fillHeight: true
                         Layout.fillWidth: true
@@ -305,12 +320,12 @@ Rectangle {
                         accent: root.accent
                         fontSize: 12
                         lit: root.shifted ? keylockControl.value > 0 : syncControl.value > 0
-                        text: root.shifted ? "KEY" : leaderControl.value > 0 ? "LEADER" : "SYNC"
+                        text: root.shifted ? "KEY ±" : leaderControl.value > 0 ? "LEADER" : "SYNC"
 
                         onLongPressed: leaderControl.value = leaderControl.value > 0 ? 0 : 1
                         onTapped: {
                             if (root.shifted) {
-                                keylockControl.value = keylockControl.value > 0 ? 0 : 1;
+                                root.keyPanelOpen = true;
                                 root.shifted = false;
                             } else {
                                 syncControl.value = syncControl.value > 0 ? 0 : 1;

@@ -1,3 +1,4 @@
+#include "control/controlobject.h"
 #include "qmlsoundmanagerproxy.h"
 
 #include <qqmlengine.h>
@@ -19,6 +20,7 @@ namespace {
 const QString kAppGroup = QStringLiteral("[App]");
 const ConfigKey kKeylockEngineCfgkey =
         ConfigKey(kAppGroup, QStringLiteral("keylock_engine"));
+const ConfigKey kSplitCableKey(QStringLiteral("[Master]"), QStringLiteral("splitCable"));
 
 } // namespace
 
@@ -325,7 +327,22 @@ bool QmlSoundManagerProxy::autoRouting() const {
     return m_pSoundManager->autoRoutingEnabled();
 }
 
+bool QmlSoundManagerProxy::splitCable() const {
+    return ControlObject::toBool(kSplitCableKey);
+}
+
+void QmlSoundManagerProxy::setSplitCable(bool enabled) {
+    ControlObject::set(kSplitCableKey, enabled ? 1.0 : 0.0);
+    // saved at once: Android may kill the app without a shutdown
+    m_pSoundManager->userSettings()->setValue(kSplitCableKey, enabled ? 1 : 0);
+    m_pSoundManager->userSettings()->save();
+    emit routingChanged();
+}
+
 void QmlSoundManagerProxy::setAutoRouting(bool enabled) {
+    if (enabled) {
+        setSplitCable(false);
+    }
     m_pSoundManager->setAutoRoutingEnabled(enabled);
 }
 
@@ -346,6 +363,7 @@ void QmlSoundManagerProxy::setSimpleRouting(
     if (!pMain) {
         return;
     }
+    setSplitCable(false);
     config.clearOutputs();
     config.addOutput(pMain->getDeviceId(),
             AudioOutput(AudioPathType::Main, 0, mixxx::audio::ChannelCount::stereo(), 0));
@@ -404,6 +422,7 @@ void QmlSoundManagerProxy::setAudioBuffer(unsigned int sizeIndex) {
 }
 
 void QmlSoundManagerProxy::applyAutoRouting() {
+    setSplitCable(false);
     m_pSoundManager->setAutoRoutingEnabled(true);
     m_pSoundManager->applyAutoRouting();
     m_config = m_pSoundManager->getConfig();

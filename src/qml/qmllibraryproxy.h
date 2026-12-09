@@ -7,6 +7,7 @@
 #include <Qt>
 #include <memory>
 
+#include "analyzer/trackanalysisscheduler.h"
 #include "library/dao/directorydao.h"
 #include "library/scanner/libraryscanner.h"
 #include "library/trackcollectionmanager.h"
@@ -95,6 +96,10 @@ class QmlLibraryProxy : public QObject {
     Q_PROPERTY(QQmlListProperty<mixxx::qml::QmlLibrarySource> sources READ sources CONSTANT)
     Q_PROPERTY(mixxx::qml::QmlLibraryScannerProxy* scanner MEMBER m_pScanner CONSTANT)
     Q_PROPERTY(bool libraryScanActive READ libraryScanActive NOTIFY libraryScanActiveChanged)
+    // analysing all tracks in advance (see prepareAll())
+    Q_PROPERTY(bool preparing READ preparing NOTIFY preparationChanged)
+    Q_PROPERTY(int preparingNumber READ preparingNumber NOTIFY preparationChanged)
+    Q_PROPERTY(int preparingTotal READ preparingTotal NOTIFY preparationChanged)
     Q_PROPERTY(bool enginePrimeExportAvailable READ enginePrimeExportAvailable CONSTANT)
     Q_PROPERTY(QString waveformCacheDiskUsage READ waveformCacheDiskUsage NOTIFY
                     waveformCacheDiskUsageChanged)
@@ -186,6 +191,20 @@ class QmlLibraryProxy : public QObject {
     bool enginePrimeExportAvailable() const;
 
     Q_INVOKABLE void analyze(const mixxx::qml::QmlTrackProxy* track) const;
+    /// How many tracks have no BPM or no waveform yet.
+    Q_INVOKABLE int tracksToPrepare() const;
+    /// Queues all of them for analysis, apart from the tracks loaded on the decks.
+    Q_INVOKABLE void prepareAll();
+    Q_INVOKABLE void stopPreparing();
+    bool preparing() const {
+        return static_cast<bool>(m_pPreparation);
+    }
+    int preparingNumber() const {
+        return m_preparingNumber;
+    }
+    int preparingTotal() const {
+        return m_preparingTotal;
+    }
     /// Forgets the saved bar line and grid of a track and queues a fresh analysis.
     Q_INVOKABLE void reanalyze(const mixxx::qml::QmlTrackProxy* track) const;
     Q_INVOKABLE void createCrate();
@@ -216,6 +235,7 @@ class QmlLibraryProxy : public QObject {
             int hotcueNumber);
 
   signals:
+    void preparationChanged();
     void libraryScanActiveChanged();
     void waveformCacheDiskUsageChanged();
     void libraryScanSummaryAvailable(
@@ -225,6 +245,11 @@ class QmlLibraryProxy : public QObject {
 
   private:
     void deliverPendingLibraryScanSummary();
+    QList<TrackId> idsToPrepare() const;
+
+    TrackAnalysisScheduler::Pointer m_pPreparation{TrackAnalysisScheduler::NullPointer()};
+    int m_preparingNumber = 0;
+    int m_preparingTotal = 0;
     static inline std::shared_ptr<Library> s_pLibrary;
 
     QString m_waveformCacheDiskUsage;

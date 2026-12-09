@@ -65,6 +65,22 @@ bool QmlApplicationProxy::developerMode() const {
     return CmdlineArgs::Instance().getDeveloper();
 }
 
+bool QmlApplicationProxy::developerOnStart() const {
+    return QFile::exists(CmdlineArgs::Instance().developerFlagPath());
+}
+
+void QmlApplicationProxy::setDeveloperOnStart(bool enabled) {
+    QFile flag(CmdlineArgs::Instance().developerFlagPath());
+    if (enabled) {
+        if (!flag.open(QIODevice::WriteOnly)) {
+            qWarning() << "Cannot create" << flag.fileName();
+        }
+    } else if (flag.exists() && !flag.remove()) {
+        qWarning() << "Cannot remove" << flag.fileName();
+    }
+    emit developerOnStartChanged();
+}
+
 bool QmlApplicationProxy::experimentStatsEnabled() const {
     return Experiment::isExperiment();
 }

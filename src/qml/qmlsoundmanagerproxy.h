@@ -170,6 +170,10 @@ class QmlSoundManagerProxy : public QObject {
     Q_INVOKABLE void setAutoRouting(bool enabled);
     // Picks the devices (empty headphones name = no monitor) and switches to manual mode.
     Q_INVOKABLE void setSimpleRouting(const QString& mainName, const QString& headphoneName);
+    // One stereo output for both: main on the left, headphones on the right. Any other
+    // routing choice turns it off.
+    Q_INVOKABLE bool splitCable() const;
+    Q_INVOKABLE void setSplitCable(bool enabled);
     // Back to automatic mode: routes right now according to what is connected.
     Q_INVOKABLE void applyAutoRouting();
     // Sample rate chosen in the Audio panel (Hz, 0 = the device's own) and the audio buffer

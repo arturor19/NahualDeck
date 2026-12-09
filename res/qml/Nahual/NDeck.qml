@@ -24,6 +24,22 @@ Rectangle {
     readonly property var track: deckPlayer.currentTrack
     readonly property bool loaded: trackLoadedControl.value > 0
 
+    // the key panel (SHIFT + KEY)
+    property bool keyPanelOpen: false
+
+    Loader {
+        active: root.keyPanelOpen
+        anchors.fill: parent
+        sourceComponent: NKeyPanel {
+            accent: root.accent
+            deckNumber: root.deckNumber
+            group: root.group
+
+            onClosed: root.keyPanelOpen = false
+        }
+        z: 21
+    }
+
     // the mixer between the decks needs to know about this SHIFT
     Binding {
         property: "shift" + root.deckNumber
@@ -111,6 +127,12 @@ Rectangle {
 
         group: root.group
         key: "keylock"
+    }
+    Mixxx.ControlProxy {
+        id: quantizeControl
+
+        group: root.group
+        key: "quantize"
     }
     Mixxx.ControlProxy {
         id: syncControl
@@ -226,6 +248,17 @@ Rectangle {
         onLongPressed: leaderControl.value = leaderControl.value > 0 ? 0 : 1
         onTapped: syncControl.value = syncControl.value > 0 ? 0 : 1
     }
+    // quantize: cues, loops and jumps land on the beat
+    component QuantizeKey: NButton {
+        accent: root.accent
+        fontSize: 13
+        objectName: "quantize" + root.deckNumber
+        radius: 12
+        solid: quantizeControl.value > 0
+        text: "Q"
+
+        onTapped: quantizeControl.value = quantizeControl.value > 0 ? 0 : 1
+    }
     component LockKey: NButton {
         id: lockKey
 
@@ -235,7 +268,15 @@ Rectangle {
         glow: keylockControl.value > 0
         solid: keylockControl.value > 0
 
-        onTapped: keylockControl.value = keylockControl.value > 0 ? 0 : 1
+        // with SHIFT: the key panel instead of the lock
+        onTapped: {
+            if (modeRow.shifted) {
+                modeRow.shifted = false;
+                root.keyPanelOpen = true;
+            } else {
+                keylockControl.value = keylockControl.value > 0 ? 0 : 1;
+            }
+        }
 
         Row {
             anchors.centerIn: parent
@@ -269,7 +310,7 @@ Rectangle {
                 font.bold: true
                 font.family: Theme.fontFamily
                 font.pixelSize: 10
-                text: "KEY"
+                text: modeRow.shifted ? "KEY ±" : "KEY"
             }
         }
     }
@@ -334,14 +375,12 @@ Rectangle {
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: 1
 
-                Text {
+                NMarquee {
                     color: "#f2f5f7"
-                    elide: Text.ElideRight
                     font.bold: true
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
                     text: root.loaded ? (root.track.title || Lang.t("Untitled", "Sin título")) : Lang.t("No track", "Sin pista")
-                    textFormat: Text.PlainText
                     width: parent.width
                 }
                 Text {
@@ -352,14 +391,26 @@ Rectangle {
                     text: {
                         if (!root.loaded)
                             return "";
-                        const left = "−" + root.formatTime(durationControl.value * (1 - positionControl.value));
-                        const key = root.track.keyText;
+                        // as chosen in the settings: remaining, elapsed or both
+                        const done = root.formatTime(durationControl.value * positionControl.value);
+                        const toGo = "−" + root.formatTime(durationControl.value * (1 - positionControl.value));
+                        const left = NdSettings.timeMode === 1 ? done : NdSettings.timeMode === 2 ? done + " / " + toGo : toGo;
                         const artist = root.touchLayout ? "" : (root.track.artist || "");
-                        return [artist, left, key].filter(part => part !== "").join(" · ");
+                        return [artist, left].filter(part => part !== "").join(" · ");
                     }
                     textFormat: Text.PlainText
                     width: parent.width
                 }
+            }
+            NKeyBadge {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 44
+                accent: root.accent
+                group: root.group
+                objectName: "keyBadge" + root.deckNumber
+                visible: root.loaded
+
+                onTapped: root.keyPanelOpen = !root.keyPanelOpen
             }
             // double tap: type the tempo; without BPM a single tap analyzes the track again
             Item {
@@ -392,6 +443,11 @@ Rectangle {
             SyncKey {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 50
+                visible: !root.touchLayout
+            }
+            QuantizeKey {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 34
                 visible: !root.touchLayout
             }
             LockKey {
@@ -645,6 +701,10 @@ Rectangle {
                 SyncKey {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
+                }
+                QuantizeKey {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 30
                 }
                 NFader {
                     Layout.fillHeight: true

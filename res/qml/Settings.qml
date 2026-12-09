@@ -22,6 +22,8 @@ Popup {
         root.activeCategory?.activated();
     }
 
+    // with the focus, Escape and the back gesture of Android close it
+    focus: true
     horizontalPadding: 20
     verticalPadding: 20
 
@@ -36,6 +38,30 @@ Popup {
         height: parent.height - 40
         width: parent.width - 40
 
+        // on a phone the window fills the screen: there is no "outside" to tap
+        Rectangle {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            color: closeArea.pressed ? Theme.darkGray4 : Theme.darkGray3
+            height: 44
+            radius: 8
+            width: 44
+            z: 100
+
+            Text {
+                anchors.centerIn: parent
+                color: Theme.white
+                font.pixelSize: 22
+                text: "✕"
+            }
+            MouseArea {
+                id: closeArea
+
+                anchors.fill: parent
+
+                onClicked: root.close()
+            }
+        }
         RowLayout {
             anchors.fill: parent
             spacing: 0
